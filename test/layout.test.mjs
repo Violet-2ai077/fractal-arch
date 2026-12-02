@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { layoutLevel, roundedPolyline, simplifyOrthogonal, separateLabels, applyEdgeEdits } from '../src/core/layout.mjs';
+
+const port = id => ({ id, label: id, medium: 'contract' });
+function fixture(level = 0) {
+  const nodes = {};
+  const root = nodes.system = { id: 'system', level, role: 'system', children: [], links: [],
+    inputs: [port('request')], outputs: [port('result')] };
+  for (const [id, role] of [['engine', 'process'], ['ui', 'process'], ['worker', 'process'], ['index', 'store'],
+    ['blob', 'store'], ['runtime', 'foundation'], ['sdk', 'foundation']]) {
+    nodes[id] = { id, role, level: level + 1, inputs: [port('in')], outputs: [port('out')], links: [], children: [] };
+    root.children.push(id);
+  }
+  for (const [from, to] of [['$self', 'ui'], ['ui', 'engine'], ['ui', 'engine'], ['ui', 'worker'],
+    ['engine', 'index'], ['worker', 'blob'], ['index', 'runtime'], ['runtime', 'sdk'], ['worker', '$self']]) {
+    root.links.push({ id: String(root.links.length), label: from + ' to ' + to, medium: 'contract',
+      from: { node: from, port: from === '$self' ? 'request' : 'out' },
+      to: { node: to, port: to === '$self' ? 'result' : 'in' } });
+  }
+  return { rootId: 'system', nodes };
+}
+
+test('generic root centers topological tiers, stacks every bus and aligns boundary rails', () => {
+  const model = fixture(), layout = layoutLevel(model, 'system');
+  const byId = Object.fromEntries(layout.blocks.map(b => [b.node.id, b]));
+  assert.equal(layout.layered, true);
+  assert.equal(layout.blocks.length, model.nodes.system.children.length);
+  assert.ok(byId.ui.y < byId.engine.y);
+  assert.equal(byId.engine.y, byId.worker.y);
+  assert.equal(byId.ui.x + byId.ui.width / 2, byId.index.x + byId.index.width / 2);
+  assert.deepEqual([byId.index.width, byId.index.height, byId.sdk.height], [870, 124, 114]);
+  assert.ok(byId.blob.y > byId.index.y && byId.runtime.y > byId.blob.y && byId.sdk.y > byId.runtime.y);
+  assert.equal(layout.inputRail[0].pin.y, byId.ui.y + byId.ui.height / 2);
+  assert.equal(layout.outputRail[0].pin.y, byId.worker.y + byId.worker.height / 2);
+  model.nodes.engine.tier = 0;
+  model.nodes.ui.tier = 2;
+  model.nodes.worker.tier = 0;
+  assert.ok(layoutLevel(model, 'system').blocks.find(b => b.node.id === 'ui').y > byId.ui.y);
+  for (const id of ['engine', 'worker', 'ui']) model.nodes[id].tier = 0;
+  assert.equal(layoutLevel(model, 'system').blocks.find(b => b.node.role === 'store').width, 1310);
+});
+
+test('L1 and L2 process groups use a left-to-right pipeline, with an explicit layered override', () => {
+  for (const level of [1, 2]) {
+    const model = fixture(level);
+    const linear = layoutLevel(model, 'system');
+    assert.equal(linear.layered, false);
+    const group = linear.blocks.filter(b => b.node.role === 'process');
+    assert.equal(new Set(group.map(b => b.y)).size, 1);
+    assert.equal(group[0].node.id, 'ui');
+    assert.ok(group[0].x < group[1].x && group[1].x < group[2].x);
+    model.nodes.system.layout = 'layered';
+    assert.equal(layoutLevel(model, 'system').layered, true);
+  }
+});
+
+test('bundling conserves links, expanded pairs use individual tracks and A* avoids every intervening card', () => {
+  const model = fixture();
+  const compact = layoutLevel(model, 'system');
+  assert.equal(compact.links.flatMap(link => link.members).length, model.nodes.system.links.length);
+  const expanded = layoutLevel(model, 'system', { expandedPairs: new Set(['ui=>engine']) });
+  assert.equal(expanded.links.length, compact.links.length + 1);
+  for (const layout of [compact, expanded, layoutLevel(model, 'system', { bundled: false, offsets: { engine: { dx: -5, dy: 20 } } })]) {
+    for (const link of layout.links) {
+      const obstacles = [...layout.blocks.filter(b => ![link.from.node, link.to.node].includes(b.node.id)),
+        ...layout.inputRail.filter(r => link.from.node !== '$self' || r.port.id !== link.from.port),
+        ...layout.outputRail.filter(r => link.to.node !== '$self' || r.port.id !== link.to.port)];
+      for (let i = 1; i < link.points.length; i++) {
+        const a = link.points[i - 1], b = link.points[i];
+        assert.ok(a.x === b.x || a.y === b.y);
+        for (const r of obstacles) {
+          const inside = (v, min, max) => v > min && v < max;
+          const overlaps = (a, b, min, max) => Math.max(a, b) > min && Math.min(a, b) < max;
+          const hit = a.x === b.x ? inside(a.x, r.x, r.x + r.width) && overlaps(a.y, b.y, r.y, r.y + r.height)
+            : inside(a.y, r.y, r.y + r.height) && overlaps(a.x, b.x, r.x, r.x + r.width);
+          assert.equal(hit, false, link.label);
+        }
+      }
+    }
+  }
+  const channel = compact.links.find(l => l.points.length >= 4);
+  const [a, b] = channel.points.slice(1, 3);
+  const edits = [{ seg: 1, axis: a.x === b.x ? 'x' : 'y', delta: 5 }];
+  const edited = layoutLevel(model, 'system', { edgeOffsets: { [channel.id]: edits } }).links.find(l => l.id === channel.id);
+  assert.notEqual(edited.path, channel.path);
+  assert.deepEqual(edited.fromPin, channel.fromPin);
+  assert.deepEqual(edited.toPin, channel.toPin);
+});
+
+test('straight segment edits keep pins attached and tolerance preserves short real segments', () => {
+  const points = [{ x: 10, y: 5 }, { x: 40, y: 5 }];
+  assert.deepEqual(applyEdgeEdits(points, { x: 12 }, { x: 38 }, [{ seg: 0, axis: 'y', delta: 8 }]),
+    [points[0], { x: 12, y: 5 }, { x: 12, y: 13 }, { x: 38, y: 13 }, { x: 38, y: 5 }, points[1]]);
+  assert.equal(simplifyOrthogonal([{ x: 0, y: 0 }, { x: 0.02, y: 0 }, { x: 0.02, y: 1 }]).length, 3);
+});
+
+test('corner radius is bounded by adjacent segments and labels clear obstacles and other labels', () => {
+  assert.equal(roundedPolyline([{ x: 0, y: 2 }, { x: 0, y: 0 }, { x: 6, y: 0 }], 10), 'M 0 2 L 0 1 Q 0 0 1 0 L 6 0');
+  const labels = Array.from({ length: 6 }, () => ({ x: 10, y: 10, width: 50 }));
+  const placed = separateLabels(labels, [{ x: 0, y: 0, width: 40, height: 20 }]);
+  assert.ok(placed[0].y >= 42);
+  assert.ok(placed.slice(1).every((label, i) => label.y - placed[i].y >= 24));
+});
