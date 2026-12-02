@@ -1,0 +1,36 @@
+{
+  "name": "fractal-arch",
+  "version": "0.1.0",
+  "description": "Zero-dependency fractal architecture compiler, polyglot multi-repo scanner, and interactive IOAYN explorer",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "bin": {
+    "fractal-arch": "./bin/fractal-arch.mjs"
+  },
+  "exports": {
+    ".": "./src/core/model.mjs",
+    "./model": "./src/core/model.mjs",
+    "./layout": "./src/core/layout.mjs",
+    "./scaffold": "./src/core/scaffold.mjs",
+    "./scanner": "./src/scanner/index.mjs",
+    "./server": "./src/server/index.mjs",
+    "./viewer": "./src/viewer/embed.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "start": "node ./bin/fractal-arch.mjs serve"
+  },
+  "keywords": [
+    "architecture",
+    "fractal",
+    "ioayn",
+    "dependency-graph",
+    "dsm",
+    "monorepo",
+    "multi-repo",
+    "code-visualization"
+  ]
+}
