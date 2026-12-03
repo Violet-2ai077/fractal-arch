@@ -683,3 +683,58 @@
 .fractal-root .overlay-badge-text { fill:white; font-size:10px; font-weight:700; pointer-events:none; }
 .fractal-root .matrix-table th.overlay-highlight { box-shadow:inset 0 0 0 2px var(--accent); }
 .fractal-root .overlay-matrix-badge { display:block; color:var(--accent); font-size:10px; }
+
+.fractal-root.is-fullscreen { position: fixed; inset: 0; z-index: 2000; width: 100vw; height: 100vh; border-radius: 0; }
+.fractal-root.fractal-compact header { min-height: 44px; height: 44px; padding: 4px 10px; }
+.fractal-root.fractal-compact .toolbar { min-height: 42px; height: 42px; padding: 4px 10px; }
+.fractal-root .block .card-title { font-size: 15px; }
+.fractal-root aside { width: 412px; }
+.fractal-root #inspector { color: var(--ink); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
+.fractal-root .insp-header, .fractal-root .insp-prose, .fractal-root .insp-card { margin: 12px 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.fractal-root .insp-header h2 { margin: 8px 0; }
+.fractal-root .insp-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.fractal-root .insp-kpi-grid > div { padding: 8px; border: 1px solid var(--border); border-radius: 7px; overflow-wrap: anywhere; }
+.fractal-root .insp-kpi-grid small, .fractal-root .insp-kpi-grid strong { display: block; }
+.fractal-root .insp-kpi-grid small { color: var(--muted); }
+.fractal-root .insp-prose p { color: var(--ink); margin: 0 0 10px; }
+.fractal-root .inline-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  padding: 1px 5px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 3px;
+  overflow-wrap: anywhere;
+}
+.fractal-root .prose-toggle {
+  color: var(--accent);
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--paper);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+.fractal-root .insp-card summary { cursor: pointer; font-weight: 600; }
+.fractal-root .insp-kv {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 12px;
+}
+.fractal-root .insp-kv:last-child { border-bottom: 0; }
+.fractal-root .insp-kv > :first-child { flex-shrink: 0; color: var(--muted); }
+.fractal-root .insp-kv > :last-child { min-width: 0; text-align: right; }
+.fractal-root #evidence-view { border: 1px solid var(--border); border-radius: 8px; overflow: auto; }
+.fractal-root #evidence-view pre { overflow: auto; }
+@media (max-width: 1280px) { .fractal-root aside { width: 368px; } }
+@media (max-width: 1000px) { .fractal-root aside { width: min(400px, 94vw); } }
+.fractal-root #inspector .port-item { display:flex; flex-direction:column; align-items:stretch; gap:4px; padding:8px 10px; }
+.fractal-root #inspector .port-item > div:first-child { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:11px; color:var(--muted); }
+.fractal-root #inspector .port-item > div:last-child { color:var(--ink); font-size:12.5px; line-height:1.45; }
+.fractal-root .evidence-item { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }
+.fractal-root .evidence-head { position:sticky; top:0; display:flex; justify-content:space-between; background:var(--paper); padding:8px; }
+.fractal-root .evidence-highlight { background:color-mix(in srgb,var(--accent) 15%,transparent); }
+.fractal-root .truth-item { border:1px solid var(--border); border-radius:8px; padding:10px; margin:8px 0; overflow-wrap:anywhere; }

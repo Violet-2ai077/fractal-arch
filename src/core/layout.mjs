@@ -1,3 +1,42 @@
+export function decodeDisplayText(text) {
+  return String(text ?? '').replace(/&(?:lt|gt|quot|#39|apos|amp);/g, entity => ({'&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'",'&apos;':"'",'&amp;':'&'}[entity]));
+}
+export function visualUnits(text) {
+  return [...String(text ?? '')].reduce((n, c) => n + (c.codePointAt(0) > 255 ? 1 : 'WMGOQDHNU'.includes(c) ? .68 : "ilI1.:;|'`,!/-()[] ".includes(c) ? .34 : .56), 0);
+}
+export function truncateVisual(text, maxUnits) {
+  const value = decodeDisplayText(text);
+  if (visualUnits(value) <= maxUnits) return value;
+  if (maxUnits < 1) return '';
+  let out = '';
+  for (const c of value) { if (visualUnits(out + c) + 1 > maxUnits + 1e-9) break; out += c; }
+  return out.trimEnd() + '…';
+}
+export function wrapVisualLines(text, maxUnits, maxLines = 2) {
+  const value = decodeDisplayText(text); if (maxUnits <= 0 || maxLines <= 0) return [];
+  const lines = []; let line = '', remaining = [...value];
+  while (remaining.length && lines.length < maxLines) {
+    const c = remaining.shift();
+    if (visualUnits(line + c) <= maxUnits + 1e-9 && c !== '\n') { line += c; continue; }
+    if (line) { lines.push(line.trimEnd()); line = ''; if (c !== '\n') remaining.unshift(c); }
+    else if (c === '\n') lines.push('');
+  }
+  if (line && lines.length < maxLines) lines.push(line.trimEnd());
+  if (remaining.length && lines.length) lines[lines.length - 1] = truncateVisual(lines.at(-1) + remaining.join(''), maxUnits);
+  return lines;
+}
+export function splitProseParagraphs(text) {
+  return decodeDisplayText(text).replace(/\r\n?/g, '\n').split(/\n+/).filter(Boolean).flatMap(p => {
+    if (p.length <= 180) return [p];
+    const sentences = p.split(/(?<=[。！？])|(?<=\.)(?= )|(?=按 L1 证据|核验结论|核心流程)/); const out = []; let chunk = '', count = 0;
+    for (const part of sentences) { if (!part) continue; if (chunk && (count >= 2 || (/^(?:按 L1 证据|核验结论|核心流程)/.test(part) && chunk.length >= 60))) { out.push(chunk); chunk = ''; count = 0; } chunk += part; count++; } if (chunk) out.push(chunk); return out;
+  });
+}
+export function tokenizeRichText(text) {
+  const value = String(text ?? ''); const re = /(?:\$[A-Za-z_][\w]*\/[^\s，。；、）]+|(?:[\w.-]+\/|\/)[\w.\/*<>-]+|\b[\w-]+\.(?:sh|json|xml|sql|py|ts|js|yaml|yml|toml|md)\b|\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b)/g;
+  const result = []; let last = 0; for (const match of value.matchAll(re)) { if (match.index > last) result.push({kind:'text',value:value.slice(last,match.index)}); result.push({kind:'code',value:match[0]}); last = match.index + match[0].length; } if (last < value.length) result.push({kind:'text',value:value.slice(last)}); return result;
+}
+
 // Order upstream processes first; cycle edges are broken deterministically.
 function orderProcesses(children, links, ranks = new Map()) {
   if (children.every(child => child.role === 'station')) return children;
@@ -363,7 +402,9 @@ export function layoutLevel(model, nodeId, options = {}) {
     });
     entries.forEach(({item,from,block,side}, i) => {
       const length = vertical ? block.height : block.width;
-      const coordinate = (vertical ? block.y : block.x) + length * (0.15 + 0.7 * (i + 1) / (entries.length + 1));
+      const pad = Math.min(20, length * 0.14);
+      const span = Math.max(0, length - pad * 2);
+      const coordinate = (vertical ? block.y : block.x) + pad + span * (i + 1) / (entries.length + 1);
       const pin = vertical ? {x: side === 'west' ? block.x : block.x + block.width, y: coordinate} : {x:coordinate,y:side === 'north' ? block.y : block.y + block.height};
       if (from) item.fromPin = pin; else item.toPin = pin;
     });

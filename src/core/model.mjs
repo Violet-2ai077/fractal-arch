@@ -812,8 +812,17 @@ function indexConcepts(nodes, overrides = []) {
   const definitions = new Map();
   for (const concept of overrides) definitions.set(concept.id, { ...definitions.get(concept.id), ...concept });
   const concepts = [];
-  for (const { id, name, summary, pattern } of definitions.values()) {
-    if (pattern == null) continue;
+  for (const definition of definitions.values()) {
+    const { id, name, summary, pattern } = definition;
+    if (pattern == null) {
+      const resolve = id => { if (nodes[id]) return id; const matches = Object.keys(nodes).filter(key => key.replace(/-/g, '_') === String(id).replace(/-/g, '_')); return matches.length === 1 ? matches[0] : null; };
+      const enforcedNodeIds = unique((definition.enforcedNodeIds || []).map(resolve).filter(Boolean));
+      const mentionedNodeIds = unique([...(definition.mentionedNodeIds || []), ...(definition.nodeIds || [])].map(resolve).filter(id => id && !enforcedNodeIds.includes(id)));
+      const nodeIds = unique([...enforcedNodeIds, ...mentionedNodeIds]);
+      const invariants = (definition.invariants || []).flatMap(item => { const nodeId = resolve(item.nodeId); return nodeId ? [{ ...item, nodeId, nodeName: item.nodeName || nodes[nodeId].name }] : []; });
+      concepts.push({ id, name, summary, nodeIds, enforcedNodeIds, mentionedNodeIds, invariants });
+      continue;
+    }
     const matcher = pattern instanceof RegExp
       ? new RegExp(pattern.source, pattern.flags.replace(/[gy]/g, ''))
       : new RegExp(pattern);

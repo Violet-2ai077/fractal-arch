@@ -330,6 +330,33 @@ test('custom concept patterns are projected and match owns and station invariant
   }]);
 });
 
+test('explicit concepts resolve separator variants, deduplicate nodes and hydrate invariants without a pattern', () => {
+  const spec = {
+    rootId: 'system',
+    nodes: {
+      system: { name: 'System', role: 'system', children: ['mod:api-gw', 'mod:data_store'] },
+      'mod:api-gw': { name: 'API Gateway', role: 'process' },
+      'mod:data_store': { name: 'Data Store', role: 'store' },
+    },
+    concepts: [{
+      id: 'request-boundary', name: 'Request boundary', summary: 'Requests pass through the gateway.',
+      enforcedNodeIds: ['mod:api_gw', 'mod:api-gw'],
+      mentionedNodeIds: ['mod:data-store', 'mod:data_store', 'mod:api_gw'],
+      nodeIds: ['system', 'mod:data-store', 'mod:api-gw'],
+      invariants: [{ nodeId: 'mod:api_gw', text: 'Validate before forwarding.' }],
+    }],
+  };
+
+  const { concepts } = compileFractalModel({ spec });
+  assert.deepEqual(concepts, [{
+    id: 'request-boundary', name: 'Request boundary', summary: 'Requests pass through the gateway.',
+    enforcedNodeIds: ['mod:api-gw'],
+    mentionedNodeIds: ['mod:data_store', 'system'],
+    nodeIds: ['mod:api-gw', 'mod:data_store', 'system'],
+    invariants: [{ nodeId: 'mod:api-gw', nodeName: 'API Gateway', text: 'Validate before forwarding.' }],
+  }]);
+});
+
 test('a cycle is bounded by visited port pairs and store leaves stop without a declared mapping', () => {
   const area = {
     id: 'area', inputs: [port('in:x')], outputs: [port('out:y'), port('out:unrelated')], links: [

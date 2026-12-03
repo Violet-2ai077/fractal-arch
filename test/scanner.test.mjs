@@ -48,6 +48,20 @@ test('single TS repository discovers roots, routes and imports, omits noise and 
   assert.equal(loadFractalModel(arch).nodes[spec.rootId].name, 'Authored title');
 });
 
+test('scan ignores binary artifacts and reports an oversized UTF-8 source file', t => {
+  const { root, put } = fixture(t);
+  const scanLimit = 512 * 1024;
+  put('src/font.otf', Buffer.from('OTTO\0'));
+  put('src/model.gguf', Buffer.concat([Buffer.from('GGUF'), Buffer.alloc(scanLimit)]));
+  put('src/cache.db', Buffer.from('SQLite format 3\0'));
+  put('src/oversized.ts', '// ' + '界'.repeat(Math.ceil(scanLimit / 3)));
+  put('src/entry.ts', 'export const ready = true');
+
+  const { graph } = scanProject(root, { write: false });
+  assert.deepEqual(graph.nodes.flatMap(node => node.files), ['src/entry.ts']);
+  assert.equal(graph.skippedOversizeFiles, 1);
+});
+
 test('manifest workspace combines subrepo status, package, HTTP, queue and shared table evidence', t => {
   const { root, put, git } = fixture(t);
   put('systemsmith.yaml', `metadata:

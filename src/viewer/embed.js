@@ -1,10 +1,10 @@
-import { layoutLevel, separateLabels, tracePortPath } from '../core/layout.mjs';
+import { layoutLevel, separateLabels, tracePortPath, decodeDisplayText, visualUnits, truncateVisual, wrapVisualLines, splitProseParagraphs, tokenizeRichText } from '../core/layout.mjs';
 
 let instanceCount = 0;
 export function mountFractalViewer(container, options = {}) {
   if (!container || typeof container.replaceChildren !== 'function') throw new TypeError('A DOM container is required');
   const root = document.createElement('div');
-  root.className = 'fractal-root';
+  root.className = 'fractal-root' + (options.compact ? ' fractal-compact' : '');
   root.tabIndex = -1;
   root.innerHTML = `<header>
     <div class="brand">
@@ -39,6 +39,7 @@ export function mountFractalViewer(container, options = {}) {
       </div>
       <button id="bundle-toggle" title="合并同向多条连线，点击通道或进入内部可查看完整端口明细">合并通道</button>
       <button id="reset-layout" hidden>↺ 重置布局</button>
+      <button id="fullscreen" title="全屏查看 (F)" aria-pressed="false">全屏</button>
       <button id="fit">适应视图 <kbd>R</kbd></button>
       <button id="minus" aria-label="缩小">−</button>
       <button id="plus" aria-label="放大">＋</button>
@@ -104,14 +105,14 @@ const state = {
 };
 const el = (tag, text, cls) => {
   const e = document.createElement(tag);
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = decodeDisplayText(text);
   if (cls) e.className = cls;
   return e;
 };
 const svg = (tag, attrs = {}, text) => {
   const e = document.createElementNS(ns, tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  if (text !== undefined) e.textContent = text;
+  if (text !== undefined) e.textContent = decodeDisplayText(text);
   return e;
 };
 const button = (text, action, cls) => {
@@ -389,18 +390,18 @@ function renderCanvas() {
     g.dataset.link = link.id;
     const currentStep = f?.steps.find(step => step.linkId === link.id);
     const displayLabel = currentStep?.packet || link.label;
-    const labelText = `${link.epistemic.kind} · ${displayLabel}`;
-    const labelWidth = [...labelText].reduce((width, char) => width + (char.codePointAt(0) > 255 ? 11 : 7), 16);
+    const clampedLabel = truncateVisual(displayLabel, 24);
+    const badgeWidth = link.epistemic.kind.length * 7 + 12;
+    const labelWidth = visualUnits(clampedLabel) * 11 + badgeWidth + 20;
     const label = svg('g', {
       class: 'edge-label-group'
     });
-    const badgeWidth = link.epistemic.kind.length * 7 + 12;
     const left = link.labelX - labelWidth / 2;
     const labelBaseY = link.bundled && link.count > 1 ? link.labelY - 16 : link.labelY;
     label.append(svg('rect', { x: left, y: labelBaseY - 20, width: labelWidth, height: 22, rx: 7, class: 'edge-label-bg' }),
       svg('rect', { x: left + 2, y: labelBaseY - 18, width: badgeWidth, height: 18, rx: 5, class: `epistemic-badge ${link.epistemic.kind.toLowerCase()}` }),
       svg('text', { x: left + 2 + badgeWidth / 2, y: labelBaseY - 5, 'text-anchor': 'middle', class: 'epistemic-badge-text' }, link.epistemic.kind),
-      svg('text', { x: left + badgeWidth + 8, y: labelBaseY - 5, class: 'edge-label' }, displayLabel));
+      svg('text', { x: left + badgeWidth + 8, y: labelBaseY - 5, class: 'edge-label' }, clampedLabel), svg('title', {}, `${link.epistemic.kind} · ${decodeDisplayText(displayLabel)}`));
     label.classList.add('epistemic-' + link.epistemic.kind.toLowerCase());
     const leader = svg('line', { x1: link.labelX, y1: link.labelY, x2: link.labelX, y2: labelBaseY, class: 'label-leader', visibility: 'hidden' });
     labelsLayer.append(leader);
@@ -439,6 +440,15 @@ function renderCanvas() {
     g.addEventListener('mouseleave', () => highlight(null));
     scene.append(g);
   }
+  function clipCard(g, rect, key) {
+    const id = `${instanceId}-clip-${key}`;
+    const clip = svg('clipPath', { id });
+    clip.append(svg('rect', { x: rect.x + 2, y: rect.y + 2, width: Math.max(0, rect.width - 4), height: Math.max(0, rect.height - 4), rx: 8 }));
+    defs.append(clip);
+    const inner = svg('g', { 'clip-path': `url(#${id})` });
+    for (const child of [...g.children]) if (child.tagName.toLowerCase() === 'text' && !child.classList.contains('endpoint-role')) inner.append(child);
+    g.append(inner);
+  }
   function terminal(t, dir) {
     const isIn = dir === '输入';
     const sideCls = isIn ? 'in' : 'out';
@@ -464,7 +474,7 @@ function renderCanvas() {
       x: textX,
       y: titleY,
       class: 'terminal-label'
-    }, t.port.label), svg('rect', {
+    }, truncateVisual(t.port.label, (t.width - 30) / 13.6)), svg('rect', {
       x: textX,
       y: subTop,
       width: 28,
@@ -480,13 +490,15 @@ function renderCanvas() {
       x: textX + 34,
       y: subTop + 10.5,
       class: 'meta'
-    }, metaText), svg('circle', {
+    }, truncateVisual(metaText, (t.width - 62) / 11)), svg('circle', {
       cx: t.pin.x,
       cy: t.pin.y,
       r: 5,
       fill: isIn ? 'var(--sem-in)' : 'var(--sem-out)',
       class: 'pin'
     }));
+    g.append(svg('title', {}, [t.port.label, t.port.medium, t.port.protocol, t.port.counterpart].filter(Boolean).join(' · ')));
+    clipCard(g, t, `terminal-${dir}-${l.inputRail.indexOf(t)}-${l.outputRail.indexOf(t)}`);
     g.dataset.port = t.port.id;
     g.dataset.direction = isIn ? 'from' : 'to';
     g.addEventListener('click', () => startPeel(t.port, isIn ? 'forward' : 'backward'));
@@ -523,6 +535,9 @@ function renderCanvas() {
     const metaEl = svg('text', { x: b.x + 28, y: b.y + 28, class: 'meta' });
     metaEl.append(svg('tspan', { class: `role-tag role-tag-${roleKind}` }, (n.role === 'station' && n.stage ? n.stage : n.role).toUpperCase()),
       svg('tspan', {}, `  ·  L${n.level}  ·  ${n.status?.state || 'clean'}`));
+    const hasTopBadge = Boolean(state.peel || state.concept || f);
+    const titleLines = wrapVisualLines(n.name, Math.max(8, (b.width - 16 - (hasTopBadge ? 64 : 16)) / 16.8), b.height >= 140 ? 2 : 1);
+    const footerY = b.y + b.height - 32;
     g.append(svg('rect', {
       x: b.x,
       y: b.y,
@@ -540,29 +555,27 @@ function renderCanvas() {
       cy: b.y + 24,
       r: 4,
       fill: statusColor
-    }), metaEl, svg('text', {
-      x: b.x + 16,
-      y: b.y + 52,
-      class: 'card-title'
-    }, n.name));
+    }), metaEl);
+    titleLines.forEach((line, i) => { const title = svg('text', { x: b.x + 16, y: b.y + 46 + i * 19, class: 'card-title' }, line); title.append(svg('title', {}, n.name)); g.append(title); });
     const contextual = f && (f.steps[state.step]?.nodeId === n.id ? f.steps[state.step] : f.steps.find(step => step.nodeId === n.id));
     const description = contextual ? `[本链路] ${contextual.packet} → ${contextual.action}` : n.summary || '';
-    const summaryLines = wrapText(description);
-    if (l.layered && l.bundled && b.height < 140 && summaryLines.length > 1) summaryLines.splice(0, summaryLines.length, summaryLines[0] + '…');
-    summaryLines.forEach((line, i) => {
-      g.append(svg('text', { x: b.x + 16, y: b.y + 72 + i * 15, class: contextual ? 'card-summary context-role' : 'card-summary' }, line));
-    });
-    if (l.bundled && !l.layered) g.append(svg('text', { x: b.x + 16, y: b.y + 127, class: 'port-summary' }, `输入 ${n.inputs.length} · 输出 ${n.outputs.length}`));
+    const summaryStartY = b.y + 64 + (titleLines.length - 1) * 19;
+    const portSummary = l.bundled && !l.layered;
+    const bottomLimitY = Math.min(portSummary ? footerY - 26 : footerY - 8, !l.bundled ? b.y + 106 : Infinity);
+    const room = bottomLimitY - summaryStartY;
+    const summaryLines = wrapVisualLines(description, Math.max(10, (b.width - 32) / 13.4), room >= 30 ? 2 : room >= 14 ? 1 : 0);
+    summaryLines.forEach((line, i) => g.append(svg('text', { x: b.x + 16, y: summaryStartY + i * 15, class: contextual ? 'card-summary context-role' : 'card-summary' }, line)));
+    if (portSummary) g.append(svg('text', { x: b.x + 16, y: footerY - 11, class: 'port-summary' }, `输入 ${n.inputs.length} · 输出 ${n.outputs.length}`));
     if (!l.bundled) for (const [ports, pins, side] of [[n.inputs, b.inPins, 'in'], [n.outputs, b.outPins, 'out']]) {
       for (const p of ports) {
         const pin = pins[p.id];
-        const label = [...p.label];
+        const portMaxUnits = Math.max(6, ((side === 'in' ? n.outputs : n.inputs).length ? b.width / 2 - 22 : b.width - 34) / 10.2);
         const text = svg('text', {
           x: pin.x + (side === 'in' ? 10 : -10),
           y: pin.y + 3,
           'text-anchor': side === 'in' ? 'start' : 'end',
           class: `port-label port-label-${side}`
-        }, label.length > 10 ? label.slice(0, 9).join('') + '…' : p.label);
+        }, truncateVisual(p.label, portMaxUnits));
         text.append(svg('title', {}, [p.label, p.medium, p.protocol, p.counterpart].filter(Boolean).join(' · ')));
         const dot = svg('circle', { cx: pin.x, cy: pin.y, r: 6, fill: colors[p.medium] || colors.contract, class: 'pin port-target', tabindex: 0, role: 'button' });
         const portFocus = { type: 'port', ownerNodeId: n.id, portId: p.id, side, data: p };
@@ -576,7 +589,6 @@ function renderCanvas() {
         g.append(dot, text);
       }
     }
-    const footerY = b.y + b.height - 32;
     g.append(svg('line', {
       x1: b.x + 12,
       y1: footerY,
@@ -589,7 +601,7 @@ function renderCanvas() {
     g.append(svg('text', {
       x: b.x + 16, y: footerY + 20,
       class: metrics.dirtyFileCount || (state.filter === 'gaps' && n.cognition.gapCount) ? 'footer-metric dirty' : 'footer-metric'
-    }, state.filter === 'gaps' && n.cognition.gapCount ? `${n.cognition.gapCount} 缺口` : metric));
+    }, truncateVisual(state.filter === 'gaps' && n.cognition.gapCount ? `${n.cognition.gapCount} 缺口` : metric, Math.max(0, (b.width - 32 - (n.children.length ? 96 : 0) - (overlay?.nodeBadges?.[n.id] ? 70 : 0)) / 10))));
     const projectionBadge = state.peel && reachedHop ? `H${reachedHop}` : state.concept && conceptMatches(n.id) ? (concept().enforcedNodeIds.includes(n.id) ? '🛡防线' : '子树') : null;
     if (projectionBadge) {
       g.append(svg('rect', { x: b.x + b.width - 54, y: b.y + 12, width: 42, height: 22, rx: 11, class: state.peel ? 'peel-badge' : 'concept-badge' }),
@@ -633,6 +645,7 @@ function renderCanvas() {
     g.classList.toggle('overlay-highlight', !!marked);
     const badge = overlay?.nodeBadges?.[n.id];
     if (badge) { const label = String(badge); const width = Math.min(b.width - 20, Math.max(46, label.length * 12 + 14)); g.append(svg('rect', { x: b.x + b.width - width - 10, y: footerY + 5, width, height: 22, rx: 6, class: 'overlay-badge' }), svg('text', { x: b.x + b.width - width / 2 - 10, y: footerY + 20, 'text-anchor': 'middle', class: 'overlay-badge-text' }, label)); }
+    clipCard(g, b, `block-${l.blocks.indexOf(b)}`);
     g.addEventListener('click', () => select('node', n));
 
     g.addEventListener('mouseenter', () => highlight({
@@ -748,8 +761,8 @@ async function evidence(url) {
     box.replaceChildren();
     for (const item of Array.isArray(data) ? data : [data]) {
       const snippet = item.snippet || item;
-      box.append(el('h3', `${item.operation || '源码'} · ${snippet.file || item.file || ''}`));
-      if (snippet.kind === 'directory') box.append(el('pre', snippet.entries.join('\n'), 'code'));else box.append(el('pre', (snippet.content || '').split('\n').map((line, i) => `${String((snippet.startLine || 1) + i).padStart(5)}  ${line}`).join('\n'), 'code'));
+      const head = el('div', undefined, 'evidence-head'); head.append(el('strong', `${item.operation || '源码'} · ${snippet.file || item.file || ''}`), button('关闭 ×', () => box.remove())); box.append(head);
+      if (snippet.kind === 'directory') box.append(el('pre', snippet.entries.join('\n'), 'code')); else { const pre = el('pre', undefined, 'code'); const highlight = snippet.highlightLine || item.highlightLine || req.line; (snippet.content || '').split('\n').forEach((line, i) => { const number = (snippet.startLine || 1) + i; pre.append(el('div', `${String(number).padStart(5)}  ${line}`, number === highlight ? 'evidence-highlight' : '')); }); box.append(pre); }
     }
     box.scrollIntoView({
       block: 'nearest'
@@ -759,6 +772,39 @@ async function evidence(url) {
   }
 }
 const evidenceButton = (file, line = 1, label = file) => button(label, () => evidence(`/api/evidence?file=${encodeURIComponent(file)}&line=${line}`), 'item');
+function rich(target, text) {
+  for (const token of tokenizeRichText(decodeDisplayText(text))) target.append(token.kind === 'code' ? el('code', token.value, 'inline-code') : document.createTextNode(token.value));
+}
+function inspectorCard(title) {
+  const card = el('details', undefined, 'insp-card');
+  card.open = true;
+  card.append(el('summary', title));
+  return card;
+}
+function inspectorRow(label, value) {
+  const row = el('div', undefined, 'insp-kv');
+  const content = el('span');
+  rich(content, value);
+  row.append(el('span', label), content);
+  return row;
+}
+function linkEvidenceCard(edges) {
+  const card = inspectorCard('证据边');
+  if (!edges.length) card.append(el('p', '暂无扫描证据边'));
+  for (const edge of edges) card.append(inspectorRow(edge.kind, edge.id));
+  return card;
+}
+function prose(text) {
+  const box = el('div', undefined, 'insp-prose'); const paragraphs = splitProseParagraphs(text);
+  const content = el('div'); const draw = expanded => { content.replaceChildren(); const parts = expanded ? paragraphs : [truncateVisual(paragraphs[0] || '', 180)]; for (const part of parts) { const p = el('p'); rich(p, part); content.append(p); } };
+  box.append(content); const long = decodeDisplayText(text).length > 220; draw(!long);
+  if (long) { let expanded = false; const toggle = button(`展开完整说明（共 ${decodeDisplayText(text).length} 字）`, () => { expanded = !expanded; draw(expanded); toggle.textContent = expanded ? '收起说明' : `展开完整说明（共 ${decodeDisplayText(text).length} 字）`; }, 'prose-toggle'); box.append(toggle); } return box;
+}
+function truthItem(item) {
+  const card = el('div', undefined, 'truth-item'); card.append(el('span', item.code || 'validation', 'badge'));
+  const id = item.nodeId || item.moduleId; if (id) card.append(el('strong', state.model.nodes[id]?.name || id));
+  for (const [key, value] of Object.entries(item)) { if (['code', 'nodeId', 'moduleId'].includes(key) || value == null) continue; const p = el('p'); rich(p, `${key}: ${typeof value === 'object' ? Object.entries(value).map(([k,v]) => `${k}: ${v}`).join(' · ') : value}`); card.append(p); } return card;
+}
 function renderInspector() {
   const root = $('inspector');
   evidenceSeq++;
@@ -772,7 +818,7 @@ function renderInspector() {
     root.append(breakdown);
     section(root, '端口守恒校验');
     root.append(el('p', state.model.validation.ok ? '✓ 校验通过 · 0 错误' : `${state.model.validation.errors.length} 个错误`));
-    listing(root, state.model.validation.errors, e => el('p', JSON.stringify(e)));
+    listing(root, state.model.validation.errors, truthItem);
     section(root, '未声明的真实耦合');
     root.append(el('p', '以下依赖来自静态扫描，是真实代码中尚未明确绘入概念连线的耦合。'));
     listing(root, state.model.validation.warnings.filter(w => w.code === 'undeclared_coupling'), w => {
@@ -785,7 +831,7 @@ function renderInspector() {
     const otherWarnings = state.model.validation.warnings.filter(w => w.code !== 'undeclared_coupling');
     for (const code of [...new Set(otherWarnings.map(w => w.code))]) {
       section(root, code);
-      for (const warning of otherWarnings.filter(w => w.code === code)) root.append(el('p', JSON.stringify(warning)));
+      for (const warning of otherWarnings.filter(w => w.code === code)) root.append(truthItem(warning));
     }
     section(root, '当前工作区变更自述');
     const delta = state.model.delta;
@@ -798,33 +844,59 @@ function renderInspector() {
   }
   if (state.concept) {
     const c = concept();
-    section(root, '概念防线投影');
-    root.append(el('h2', c.name), el('p', c.summary));
-    for (const invariant of c.invariants) root.append(button(`${invariant.nodeName} · ${invariant.text}`, () => {
+    const header = el('div', undefined, 'insp-header');
+    header.append(el('span', '概念防线投影', 'badge'), el('h2', c.name));
+    const invariants = inspectorCard(`防线不变量 · ${c.invariants.length}`);
+    for (const invariant of c.invariants) invariants.append(button(`${invariant.nodeName} · ${invariant.text}`, () => {
       const target = state.model.nodes[invariant.nodeId];
       if (target.id === state.id) { state.selected = null; render(); }
       else { navigate(target.parentId || target.id); select('node', target); }
     }, 'item'));
+    root.append(header, prose(c.summary), invariants);
     if (!state.selected) return;
   }
   const s = resolvedSelection(),
     data = s?.data || node();
   if (s?.type === 'matrix') {
-    section(root, `交互矩阵 · ${data.count} 条契约`);
+    const header = el('div', undefined, 'insp-header');
+    header.append(el('h2', `交互矩阵 · ${data.count} 条契约`));
+    root.append(header);
     for (const link of data.members) {
       const part = el('div', undefined, 'member-contract');
       const endpoint = (ref, from) => { const n = ref.node === '$self' ? node() : state.model.nodes[ref.node]; const ports = ref.node === '$self' ? (from ? n.inputs : n.outputs) : (from ? n.outputs : n.inputs); return `${n.name} · ${ports.find(p => p.id === ref.port)?.label || ref.port || '无端口'}`; };
-      part.append(el('strong', link.label), el('p', `${endpoint(link.from, true)} → ${endpoint(link.to, false)}`), el('span', link.epistemic.kind, `epistemic-pill ${link.epistemic.kind.toLowerCase()}`), el('p', link.epistemic.reason));
+      const endpoints = el('p');
+      rich(endpoints, `${endpoint(link.from, true)} → ${endpoint(link.to, false)}`);
+      const reason = el('p');
+      rich(reason, link.epistemic.reason);
+      part.append(el('strong', link.label), endpoints, el('span', link.epistemic.kind, `epistemic-pill ${link.epistemic.kind.toLowerCase()}`), reason);
       for (const evidence of link.epistemic.evidenceEdges) part.append(el('p', `${evidence.kind} · ${evidence.id}`));
       root.append(part);
     }
     return;
   }
   if (s?.type === 'link' || s?.type === 'port') {
-    const topLabel = s.type === 'link' ? '交互契约' : s.side === 'in' ? '输入端口' : '输出端口';
-    const topCls = s.type === 'link' ? 'badge badge-process' : s.side === 'in' ? 'badge badge-in' : 'badge badge-out';
-    root.append(el('span', topLabel, topCls), el('h2', data.label));
-    if (s.type === 'link' && data.bundled) {
+    const isLink = s.type === 'link';
+    const topLabel = isLink ? '交互契约' : s.side === 'in' ? '输入端口' : '输出端口';
+    const topCls = isLink ? 'badge badge-process' : s.side === 'in' ? 'badge badge-in' : 'badge badge-out';
+    const header = el('div', undefined, 'insp-header');
+    header.append(el('span', topLabel, topCls), el('h2', data.label));
+    if (isLink) {
+      const formatEnd = (ref, from) => {
+        const owner = ref.node === '$self' ? node() : state.model.nodes[ref.node];
+        const ports = ref.node === '$self' ? (from ? owner.inputs : owner.outputs) : (from ? owner.outputs : owner.inputs);
+        return `${owner.name} (${ports.find(port => port.id === ref.port)?.label || ref.port || '无端口'})`;
+      };
+      const endpoints = el('p');
+      rich(endpoints, `${formatEnd(data.from, true)} → ${formatEnd(data.to, false)}`);
+      header.append(endpoints);
+    }
+    root.append(header);
+    if (data.detail) {
+      const detail = el('p');
+      rich(detail, data.detail);
+      root.append(detail);
+    }
+    if (isLink && data.bundled) {
       const name = ref => ref.node === '$self' ? '边界' : state.model.nodes[ref.node].name;
       root.append(el('h3', `${name(data.from)} → ${name(data.to)} · 聚合通道 (${data.count} 条交互)`));
       root.append(button(`在画布摊开这 ${data.count} 条明细线`, () => {
@@ -842,71 +914,72 @@ function renderInspector() {
           const ports = ref.node === '$self' ? (side === 'from' ? target.inputs : target.outputs) : (side === 'from' ? target.outputs : target.inputs);
           return ports.find(port => port.id === ref.port)?.label || ref.port || target.name;
         };
-        detail.append(el('strong', member.label), el('p', `${portName(member.from, 'from')} → ${portName(member.to, 'to')}`),
-          el('span', member.medium, 'badge'), el('span', member.epistemic.kind, `epistemic-pill ${member.epistemic.kind.toLowerCase()}`), el('p', member.epistemic.reason));
-        for (const edge of member.epistemic.evidenceEdges) detail.append(el('p', `${edge.kind} · ${edge.id}`));
+        const endpoints = el('p');
+        rich(endpoints, `${portName(member.from, 'from')} → ${portName(member.to, 'to')}`);
+        const reason = el('p');
+        rich(reason, member.epistemic.reason);
+        detail.append(el('strong', member.label), endpoints, el('span', member.medium, 'badge'),
+          el('span', member.epistemic.kind, `epistemic-pill ${member.epistemic.kind.toLowerCase()}`), reason);
+        if (member.epistemic.evidenceEdges.length) detail.append(linkEvidenceCard(member.epistemic.evidenceEdges));
         root.append(detail);
       }
     }
-    if (s.type === 'link') {
-      const formatEnd = (ref, from) => {
-        const owner = ref.node === '$self' ? node() : state.model.nodes[ref.node];
-        const ports = ref.node === '$self' ? (from ? owner.inputs : owner.outputs) : (from ? owner.outputs : owner.inputs);
-        return `${owner.name} (${ports.find(port => port.id === ref.port)?.label || ref.port || '无端口'})`;
-      };
-      root.append(el('p', `${formatEnd(data.from, true)} → ${formatEnd(data.to, false)}`));
-      if (data.detail) root.append(el('p', data.detail));
+    if (isLink) {
       const pair = `${data.from.node}=>${data.to.node}`;
       if (state.expandedPairs[state.id]?.has(pair)) root.append(button('收回为聚合通道', () => { state.expandedPairs[state.id].delete(pair); state.selected = null; state.hover = null; render(); }, 'item'));
       const e = data.epistemic;
       const titles = { FACT: '✓ FACT · 静态扫描实证', INFERENCE: '◎ INFERENCE · 跨边界语义推导', DEBT: '⚠ DEBT · 治理债', CONFLICT: '⚠ CONFLICT · 证据冲突' };
-      root.append(el('p', titles[e.kind], `epistemic-pill ${e.kind.toLowerCase()}`), el('p', e.reason));
-      section(root, '证据边');
-      if (!e.evidenceEdges.length) root.append(el('p', '暂无扫描证据边'));
-      for (const edge of e.evidenceEdges) root.append(el('p', `${edge.kind} · ${edge.id}`));
+      const reason = el('p');
+      rich(reason, e.reason);
+      root.append(el('p', titles[e.kind], `epistemic-pill ${e.kind.toLowerCase()}`), reason, linkEvidenceCard(e.evidenceEdges));
     }
-    for (const [key, label] of [['medium', '媒介'], ['protocol', '协议'], ['counterpart', '对端'], ['kind', '类型'], ['coveredEdges', '覆盖依赖']]) if (data[key]) root.append(el('p', `${label}：${typeof data[key] === 'object' ? JSON.stringify(data[key]) : data[key]}`));
+    const metadata = inspectorCard(isLink ? '契约信息' : '端口信息');
+    for (const [key, label] of [['medium', '媒介'], ['protocol', '协议'], ['counterpart', '对端'], ['kind', '类型'], ['coveredEdges', '覆盖依赖']]) {
+      const value = data[key];
+      if (value) metadata.append(inspectorRow(label, typeof value === 'object' ? JSON.stringify(value) : value));
+    }
+    if (metadata.childElementCount > 1) root.append(metadata);
     return;
   }
   const nodeState = data.status?.state || 'clean';
-  root.append(el('span', data.role, `badge badge-${data.role}`), el('span', `L${data.level}`, 'badge'), el('span', nodeState, `badge badge-${nodeState}`), el('h2', data.name), el('p', data.summary));
+  const header = el('div', undefined, 'insp-header');
+  header.append(el('span', data.role, `badge badge-${data.role}`), el('span', `L${data.level}`, 'badge'), el('span', nodeState, `badge badge-${nodeState}`), el('h2', data.name));
+  if (data.subtitle) header.append(el('p', data.subtitle));
+  if (data.children.length && data.id !== state.id) header.append(button(`进入内部结构 (${data.children.length}) →`, () => navigate(data.id), 'item'));
+  root.append(header);
+  const m = data.metrics || {}, cognition = data.cognition; const grid = el('div', undefined, 'insp-kpi-grid');
+  for (const [label, value] of [['文件', `${m.fileCount || 0}${m.dirtyFileCount ? ` · ${m.dirtyFileCount} 变更` : ''}`], ['路由', m.routeCount || 0], ['数据库', m.dbTableCount ? `表 ${m.dbTableCount}` : `读${m.dbReadCount || 0}/写${m.dbWriteCount || 0}`], ['实证 / 推导', `${cognition.factLinkCount} / ${cognition.inferenceLinkCount}`]]) { const tile = el('div'); tile.append(el('small', label), el('strong', String(value))); grid.append(tile); } root.append(grid, prose(data.summary));
   const contextualSteps = flow()?.steps.filter(step => step.nodeId === data.id) || [];
   if (contextualSteps.length) {
     const box = el('div', undefined, 'context-box'); box.append(el('strong', '本链路上下文角色'));
     for (const step of contextualSteps) box.append(el('p', `第 ${step.order} 步 · 收到：${step.packet} → 动作：${step.action}`));
     root.append(box);
   }
-  section(root, '为什么这样设计');
-  root.append(el('p', data.why || '暂无说明'));
+  const why = el('details', undefined, 'insp-card'); why.open = Boolean(data.why); why.append(el('summary', '为什么这样设计'), prose(data.why || '暂无说明')); root.append(why);
   for (const [key, title] of [['owns', '核心职责'], ['invariants', '关键不变量']]) {
-    section(root, title);
+    const card = el('details', undefined, 'insp-card'); card.open = Boolean(data[key].length); card.append(el('summary', `${title} · ${data[key].length}`));
     const ul = el('ul');
-    listing(ul, data[key], v => el('li', v));
-    root.append(ul);
+    listing(ul, data[key], v => { const li = el('li'); rich(li, v); return li; });
+    card.append(ul); root.append(card);
   }
   if (state.concept) root.append(el('p', concept().enforcedNodeIds.includes(data.id) ? '直接执行不变量' : '子树包含防线或概念提及'));
-  if (data.children.length && data.id !== state.id) root.append(button('进入内部结构 →', () => navigate(data.id), 'item'));
   for (const [key, title, side] of [['inputs', '输入端口', 'in'], ['outputs', '输出端口', 'out']]) {
-    section(root, title);
-    listing(root, data[key], p => {
+    const card = el('details', undefined, 'insp-card'); card.open = data[key].length > 0 && data[key].length <= 8; card.append(el('summary', `${title} · ${data[key].length}`));
+    const list = el('div'); let expanded = false;
+    const draw = () => { list.replaceChildren(); for (const p of expanded ? data[key] : data[key].slice(0, 6)) {
       const btn = button('', () => data.id === state.id ? startPeel(p, side === 'in' ? 'forward' : 'backward') : select('port', p, data.id, side), `item port-item port-${side}`);
-      btn.append(el('span', side === 'in' ? '输入' : '输出', `port-dir-tag ${side}`), el('span', `${p.label} · ${p.medium}`));
-      return btn;
-    });
+      const top = el('div'); top.append(el('span', side === 'in' ? '输入' : '输出', `port-dir-tag ${side}`), el('span', ` ${p.medium}${p.counterpart ? ` · ${p.counterpart}` : ''}`));
+      btn.append(top, el('div', p.label)); list.append(btn);
+    } if (data[key].length > 6) list.append(button(expanded ? '收起端口' : `显示其余 ${data[key].length - 6} 个端口`, () => { expanded = !expanded; draw(); }, 'item')); };
+    draw(); card.append(list); root.append(card);
   }
-  const m = data.metrics || {};
-  section(root, '指标摘要');
-  root.append(el('p', `文件 ${m.fileCount || 0} · 变更 ${m.dirtyFileCount || 0} · 路由 ${m.routeCount || 0} · 读 ${m.dbReadCount || 0} / 写 ${m.dbWriteCount || 0} / 函数 ${m.dbFnCount || 0} / 表 ${m.dbTableCount || 0}`));
-  for (const [field, title] of [['dbInitiated', '发起 SQL'], ['dbReceived', '收到 SQL']]) { const db = m[field]; root.append(el('p', db ? `${title}：读 ${db.read} / 写 ${db.write} / 函数 ${db.fn}` : `${title}：不适用`)); }
-  const cognition = data.cognition;
-  root.append(el('p', `实证 ${cognition.factLinkCount} / 推导 ${cognition.inferenceLinkCount} / 冲突 ${cognition.conflictLinkCount} · 缺口 ${cognition.gapCount}`));
-  section(root, '真实代码与 SQL 证据');
-  listing(root, data.evidenceFiles, e => evidenceButton(e));
-  listing(root, (m.routes || []).slice(0, 20), r => evidenceButton(r.file, r.line, `${r.method} ${r.path}`));
-  listing(root, (m.topDbObjects || []).slice(0, 20), o => {
-    const name = typeof o === 'string' ? o : o.id || o.name || o.target;
-    return button(`数据库 · ${name}`, () => evidence('/api/sql-evidence?target=' + encodeURIComponent(name)), 'item');
-  });
+  const details = el('details', undefined, 'insp-card'); details.append(el('summary', '详细 SQL 与认知指标'));
+  for (const [field, title] of [['dbInitiated', '发起 SQL'], ['dbReceived', '收到 SQL']]) { const db = m[field]; details.append(el('p', db ? `${title}：读 ${db.read} / 写 ${db.write} / 函数 ${db.fn}` : `${title}：不适用`)); }
+  details.append(el('p', `冲突 ${cognition.conflictLinkCount} · 缺口 ${cognition.gapCount}`)); root.append(details);
+  const groups = [['源码文件', data.evidenceFiles || [], e => evidenceButton(e)], ['HTTP 路由', m.routes || [], r => evidenceButton(r.file, r.line, `${r.method} ${r.path}`)], ['数据库对象', m.topDbObjects || [], o => { const name = typeof o === 'string' ? o : o.id || o.name || o.target; return button(name, () => evidence('/api/sql-evidence?target=' + encodeURIComponent(name)), 'item'); }]];
+  const evidenceCard = el('details', undefined, 'insp-card'); evidenceCard.open = true; evidenceCard.append(el('summary', `真实代码与 SQL 证据 · ${groups.reduce((n, g) => n + g[1].length, 0)}`));
+  for (const [title, items, renderItem] of groups) { if (!items.length) continue; evidenceCard.append(el('h4', title)); const list = el('div'); let expanded = false; const draw = () => { list.replaceChildren(); for (const item of expanded ? items : items.slice(0, 8)) { const entry = renderItem(item); entry.classList.add('evidence-item'); list.append(entry); } if (items.length > 8) list.append(button(expanded ? '收起' : `显示全部 ${items.length} 项`, () => { expanded = !expanded; draw(); }, 'item')); }; draw(); evidenceCard.append(list); } root.append(evidenceCard);
+
 }
 function renderStory() {
   const bar = $('story'),
@@ -1060,7 +1133,7 @@ $('theme').onclick = () => {
   root.classList.toggle('dark');
 };
 if (options.theme === 'dark' || ((options.theme || 'auto') === 'auto' && window.matchMedia?.('(prefers-color-scheme: dark)').matches)) root.classList.add('dark');
-if (window.innerWidth <= 1000) $('drawer').classList.add('hidden');
+if (options.defaultDrawerOpen === false || (options.defaultDrawerOpen === undefined && window.innerWidth <= 1000)) $('drawer').classList.add('hidden');
 $('view-diagram').onclick = () => { state.viewMode = 'diagram'; if (state.selected?.type === 'matrix') state.selected = null; render(); fit(); };
 $('view-matrix').onclick = () => { stopPlayback(); state.flow = null; state.peel = null; state.selected = null; state.hover = null; state.viewMode = 'matrix'; syncHash(); render(); };
 $('fit').onclick = fit;
@@ -1352,6 +1425,21 @@ $('search').addEventListener('input', e => {
   }
   if (!matches.length) out.append(el('p', '没有匹配结果'));
 });
+function syncFullscreen(active) {
+  const changed = root.classList.contains('is-fullscreen') !== active;
+  root.classList.toggle('is-fullscreen', active); $('fullscreen').textContent = active ? '退出全屏' : '全屏'; $('fullscreen').setAttribute('aria-pressed', String(active));
+  if (changed) options.onFullscreenChange?.(active); requestAnimationFrame(() => { if (state.model && !destroyed) fit(); });
+}
+function setFullscreen(active) {
+  if (active === root.classList.contains('is-fullscreen')) return;
+  syncFullscreen(active);
+  try { const result = active ? root.requestFullscreen?.() : document.fullscreenElement === root ? document.exitFullscreen?.() : null; result?.catch(() => {}); } catch {}
+}
+$('fullscreen').onclick = () => setFullscreen(!root.classList.contains('is-fullscreen'));
+on(document, 'fullscreenchange', () => { if (document.fullscreenElement === root) syncFullscreen(true); else if (root.classList.contains('is-fullscreen')) syncFullscreen(false); });
+on(document, 'keydown', e => {
+  if (e.key === 'Escape' && root.classList.contains('is-fullscreen')) { e.preventDefault(); setFullscreen(false); }
+}, true);
 on(root, 'keydown', e => {
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
   if (e.key === '/' && !typing || (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -1360,6 +1448,8 @@ on(root, 'keydown', e => {
     return;
   }
   if (typing) return;
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); setFullscreen(!root.classList.contains('is-fullscreen')); return; }
+  if (e.key === 'Escape' && root.classList.contains('is-fullscreen') && !document.fullscreenElement) { setFullscreen(false); return; }
   if (e.key === 'Escape') stopPlayback();
   if (state.peel && ['Escape', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
     e.preventDefault();
@@ -1390,7 +1480,10 @@ const controller = {
   navigate(id) { if (state.model) navigate(id); },
   selectNode(id) { const target = state.model?.nodes[id]; if (!target) return; if (id !== state.id && target.parentId && target.parentId !== state.id) navigate(target.parentId); select('node', target); },
   fit() { if (state.model) fit(); },
-  destroy() { destroyed = true; ++refreshSeq; ++evidenceSeq; stopPlayback(); abort.abort(); events?.close(); if (dragFrame) cancelAnimationFrame(dragFrame); root.remove(); }
+  toggleFullscreen() { setFullscreen(!root.classList.contains('is-fullscreen')); },
+  setFullscreen,
+  isFullscreen() { return root.classList.contains('is-fullscreen'); },
+  destroy() { if (document.fullscreenElement === root) { try { document.exitFullscreen?.()?.catch(() => {}); } catch {} } root.classList.remove('is-fullscreen'); destroyed = true; ++refreshSeq; ++evidenceSeq; stopPlayback(); abort.abort(); events?.close(); if (dragFrame) cancelAnimationFrame(dragFrame); root.remove(); }
 };
 if (options.model) setModel(options.model);
 else refresh().catch(e => { if (!destroyed) $('inspector').textContent = e.message; });

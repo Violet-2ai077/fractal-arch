@@ -10,8 +10,8 @@ import { extractPython } from './extractors/python.mjs';
 import { databaseSummary, extractSql } from './extractors/sql.mjs';
 
 const noise = new Set(('.git .arch .codex .codex-tasks .agents .bugfixops node_modules .venv venv __pycache__ .pytest_cache ' +
-  '.mypy_cache dist build target coverage artifacts tasks site-packages vendor .nuxt .next').split(' '));
-const artifact = /(?:\.min\.js|\.(?:py[co]|whl|zip|png|jpe?g|docx|pdf|map|jar|wasm|exe|dll|so|class|tar|gz))$/i;
+  '.mypy_cache dist build target coverage artifacts tasks site-packages vendor .nuxt .next .claude .cursor .idea .vscode .gradle .mvn out tmp logs').split(' '));
+const artifact = /(?:\.min\.js|\.(?:py[co]|whl|zip|png|jpe?g|docx|pdf|map|jar|wasm|exe|dll|so|class|tar|gz|otf|ttf|woff2?|eot|gguf|bin|pt|pth|onnx|safetensors|db|sqlite3?|parquet|h5|pkl|npy|npz|bz2|xz|7z|rar|dmg|iso|mp4|mp3|wav|avi|mov|webp|ico|gif|bmp|tiff|tgz))$/i;
 const js = /\.(?:[cm]?[jt]sx?|vue)$/i;
 const source = /\.(?:[cm]?[jt]sx?|vue|py|sql|go|rs|rb|php|svelte|java|kt|swift|cs|cpp|cc|c|h|sh|scala|exs?|lua|dart|zig)$/i;
 const smallFile = file => {
@@ -130,6 +130,7 @@ function inventory(root, config, ignored) {
     .sort(([a], [b]) => (b === '.' ? 0 : b.length) - (a === '.' ? 0 : a.length));
   const owner = file => prefixes.find(([dir]) => under(file, dir))?.[1];
   const records = new Map(), visited = new Set();
+  let skippedOversizeFiles = 0;
   function walk(rel) {
     if (visited.has(rel) || (rel !== '.' && ignored(rel))) return;
     visited.add(rel);
@@ -138,7 +139,9 @@ function inventory(root, config, ignored) {
     if (!stat || stat.isSymbolicLink()) return;
     if (stat.isDirectory()) {
       for (const entry of sortedEntries(file)) walk(path.posix.join(rel, entry.name));
-    } else if (stat.isFile() && stat.size <= 512 * 1024) {
+    } else if (stat.isFile() && stat.size > 512 * 1024) {
+      skippedOversizeFiles++;
+    } else if (stat.isFile()) {
       const bytes = fs.readFileSync(file);
       if (bytes.includes(0) || !isUtf8(bytes)) return;
       const parse = source.test(rel) || /(?:^|\/)(?:package\.json|pyproject\.toml|setup\.cfg|tsconfig[^/]*\.json|Dockerfile|docker-compose\.ya?ml|compose\.ya?ml)$/.test(rel);
@@ -146,7 +149,7 @@ function inventory(root, config, ignored) {
     }
   }
   for (const [dir] of prefixes) walk(dir);
-  return { records, owner };
+  return { records, owner, skippedOversizeFiles };
 }
 
 function append(map, key, value) {
@@ -374,10 +377,11 @@ export function scanProject(projectRoot = '.', { archDir, init = false, write = 
   archDir = path.resolve(root, archDir ?? '.arch');
   const config = discoverProject(root, { archDir });
   const ignored = ignoreRules(root, archDir, config);
-  const { records, owner } = inventory(root, config, ignored);
+  const { records, owner, skippedOversizeFiles } = inventory(root, config, ignored);
   const git = gitStatus(root, config.modules, ignored);
   git.dirtyFiles = git.dirtyFiles.filter(file => records.has(file) || !fs.existsSync(path.join(root, file)));
   const graph = scanGraph(root, config, records, git, owner);
+  graph.skippedOversizeFiles = skippedOversizeFiles;
   const specFile = path.join(archDir, 'fractal.json');
   const spec = fs.existsSync(specFile) ? readJson(specFile) : scaffoldFractalSpec({ graph, config });
   const blueprints = readBlueprints(path.join(archDir, 'blueprints'), new Set(config.modules.map(module => module.id)));

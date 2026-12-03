@@ -88,6 +88,36 @@ test('bundling conserves links, expanded pairs use individual tracks and A* avoi
   assert.deepEqual(edited.toPin, channel.toPin);
 });
 
+test('bundled blocks keep ten pins per side inside the margins and ordered by the opposite endpoints', () => {
+  const model = fixture();
+  const root = model.nodes.system;
+  root.children = ['engine'];
+  root.inputs = Array.from({ length: 10 }, (_, i) => port(`request-${i}`));
+  root.outputs = Array.from({ length: 10 }, (_, i) => port(`result-${i}`));
+  root.links = root.inputs.flatMap(({ id }, i) => [
+    { id, medium: 'contract', from: { node: '$self', port: id }, to: { node: 'engine', port: 'in' } },
+    { id: root.outputs[i].id, medium: 'contract', from: { node: 'engine', port: 'out' }, to: { node: '$self', port: root.outputs[i].id } },
+  ]).reverse();
+
+  const layout = layoutLevel(model, root.id);
+  const [block] = layout.blocks;
+  assert.equal(layout.bundled, true);
+  for (const [endpoint, pinKey, oppositePinKey, sideX] of [
+    ['to', 'toPin', 'fromPin', block.x],
+    ['from', 'fromPin', 'toPin', block.x + block.width],
+  ]) {
+    const edges = layout.links.filter(edge => edge[endpoint].node === block.node.id)
+      .sort((a, b) => a[oppositePinKey].y - b[oppositePinKey].y);
+    assert.equal(edges.length, 10);
+    for (const [i, edge] of edges.entries()) {
+      const pin = edge[pinKey];
+      assert.equal(pin.x, sideX);
+      assert.ok(pin.y > block.y + 10 && pin.y < block.y + block.height - 10, edge.id);
+      if (i > 0) assert.ok(pin.y > edges[i - 1][pinKey].y, edge.id);
+    }
+  }
+});
+
 test('straight segment edits keep pins attached and tolerance preserves short real segments', () => {
   const points = [{ x: 10, y: 5 }, { x: 40, y: 5 }];
   assert.deepEqual(applyEdgeEdits(points, { x: 12 }, { x: 38 }, [{ seg: 0, axis: 'y', delta: 8 }]),
@@ -101,4 +131,18 @@ test('corner radius is bounded by adjacent segments and labels clear obstacles a
   const placed = separateLabels(labels, [{ x: 0, y: 0, width: 40, height: 20 }]);
   assert.ok(placed[0].y >= 42);
   assert.ok(placed.slice(1).every((label, i) => label.y - placed[i].y >= 24));
+});
+
+test('display text helpers fit and tokenize engineering prose', async () => {
+  const { decodeDisplayText, visualUnits, truncateVisual, wrapVisualLines, splitProseParagraphs, tokenizeRichText } = await import('../src/core/layout.mjs');
+  assert.equal(decodeDisplayText('$TASKS_DIR/&lt;task_id&gt;'), '$TASKS_DIR/<task_id>');
+  assert.equal(visualUnits('中Wi'), 2.02);
+  assert.ok(visualUnits(truncateVisual('中文long_identifier', 4)) <= 4);
+  const lines = wrapVisualLines('中文long_identifier_without_spaces', 5, 2);
+  assert.equal(lines.length, 2);
+  assert.ok(lines.every(line => visualUnits(line) <= 5));
+  assert.ok(lines[1].endsWith('…'));
+  assert.deepEqual(splitProseParagraphs('第一段。\n第二段。'), ['第一段。', '第二段。']);
+  const tokens = tokenizeRichText('/center/tasks/prepare dispatch_task.sh ai_center_task_link');
+  assert.deepEqual(tokens.filter(t => t.kind === 'code').map(t => t.value), ['/center/tasks/prepare', 'dispatch_task.sh', 'ai_center_task_link']);
 });
