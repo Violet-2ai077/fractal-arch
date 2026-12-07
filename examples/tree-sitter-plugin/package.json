@@ -1,0 +1,12 @@
+{
+  "name": "fractal-arch-plugin-tree-sitter",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Optional Tree-sitter multi-language AST extractor plugin example for fractal-arch (isolated from core zero-dependency package)",
+  "main": "./index.mjs",
+  "dependencies": {
+    "tree-sitter-wasms": "^0.1.13",
+    "web-tree-sitter": "^0.24.7"
+  }
+}
