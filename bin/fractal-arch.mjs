@@ -5,26 +5,66 @@ import { parseArgs } from 'node:util';
 import { censusProject, scanProject } from '../src/scanner/index.mjs';
 import { hasStrictFailures, loadFractalModel } from '../src/core/model.mjs';
 import { createFractalServer, publicFractalModel } from '../src/server/index.mjs';
+import { buildAgentContext } from '../src/agent/context.mjs';
+import { patchFractalSpec } from '../src/agent/patch.mjs';
+import { installBuiltinSkill, readBuiltinSkill } from '../src/agent/skill.mjs';
 
 const usage = `fractal-arch — Agent-Native fractal architecture compiler, verifier, and explorer
 
   fractal-arch census [projectDir] [--arch-dir <dir>] [--depth <n>] [--json]
   fractal-arch scan [projectDir] [--arch-dir <dir>] [--init] [--allow-plugins] [--json]
+  fractal-arch context [projectDir] [--arch-dir <dir>] [--focus <nodeId>] [--budget <n>] [--json]
+  fractal-arch patch [projectDir] [--arch-dir <dir>] [--node <id> [--replace] --in <file|->] [--remove-node <id>] [--concept <id> --in <file|->] [--scaffolded <true|false>] [--batch <file|->]
   fractal-arch validate [projectDir] [--arch-dir <dir>] [--json] [--strict]
   fractal-arch serve [projectDir] [--arch-dir <dir>] [--host <ip>] [--port <n>] [--preview] [--allowed-hosts <csv>] [--allow-plugins]
   fractal-arch export [projectDir] [--arch-dir <dir>] [--out <file>]
+  fractal-arch skill [--print] [--install <path>]
   fractal-arch --help
 
 projectDir defaults to the current directory. Relative --arch-dir paths resolve
 inside the project (default .arch). Export writes JSON to stdout unless --out is set.`;
 
+function readInputJson(filePath) {
+  const raw = !filePath || filePath === '-'
+    ? fs.readFileSync(0, 'utf8')
+    : fs.readFileSync(path.resolve(filePath), 'utf8');
+  return JSON.parse(raw);
+}
+
 async function main([command, ...args]) {
   if (!command || ['--help', '-h', 'help'].includes(command) || args.includes('--help')) return console.log(usage);
   const string = { type: 'string' };
   const boolean = { type: 'boolean' };
+
+  if (command === 'skill') {
+    const { values } = parseArgs({
+      args,
+      allowPositionals: false,
+      options: { print: boolean, install: string },
+    });
+    if (values.install) {
+      const dest = installBuiltinSkill(values.install);
+      console.log('Installed fractal-arch skill to ' + dest);
+      return;
+    }
+    process.stdout.write(readBuiltinSkill());
+    return;
+  }
+
   const commands = {
     census: { depth: string, json: boolean },
     scan: { init: boolean, 'allow-plugins': boolean, json: boolean },
+    context: { focus: string, budget: string, json: boolean },
+    patch: {
+      node: string,
+      replace: boolean,
+      'remove-node': string,
+      concept: string,
+      scaffolded: string,
+      batch: string,
+      in: string,
+      json: boolean,
+    },
     validate: { json: boolean, strict: boolean },
     export: { out: string },
     serve: { host: string, port: string, preview: boolean, 'allowed-hosts': string, 'allow-plugins': boolean },
@@ -71,10 +111,62 @@ async function main([command, ...args]) {
     }
     for (const w of pluginWarnings ?? []) console.error(`warning [${w.code}]: ${w.plugin} — ${w.reason}`);
     console.log(`${graph.nodes.length} modules, ${graph.edges.length} edges (${diff.status})`);
-    if (values.init && !fs.existsSync(path.join(archDir, 'fractal.json'))) return;
     if (values.init) {
       console.log('hint: review .arch/arch.config.json boundaries or run the fractal-arch Agent Skill for semantic synthesis.');
     }
+    return;
+  }
+
+  if (command === 'context') {
+    const budget = values.budget !== undefined ? Number(values.budget) : 6000;
+    if (!Number.isInteger(budget) || budget < 256) throw new Error('Expected --budget >= 256');
+    const ctx = buildAgentContext(projectRoot, { archDir, focus: values.focus ?? null, budget });
+    if (values.json) return console.log(JSON.stringify(ctx, null, 2));
+    console.log(`focus=${ctx.focus} mode=${ctx.mode} scaffolded=${ctx.scaffolded} tokens~${ctx.budget.estimatedTokens}/${ctx.budget.maxTokens} truncated=${ctx.budget.truncatedCount}`);
+    console.log(`validation: ok=${ctx.validation.ok} errors=${ctx.validation.errors.length} warnings=${ctx.validation.warnings.length}`);
+    console.log(`missingSemantics: ${ctx.missingSemantics.length} nodes`);
+    return;
+  }
+
+  if (command === 'patch') {
+    const operations = [];
+    let scaffolded;
+    if (values.scaffolded !== undefined) {
+      if (values.scaffolded !== 'true' && values.scaffolded !== 'false') {
+        throw new Error('Expected --scaffolded to be "true" or "false"');
+      }
+      scaffolded = values.scaffolded === 'true';
+    }
+    if (values.batch) {
+      const batchInput = readInputJson(values.batch);
+      if (Array.isArray(batchInput)) {
+        operations.push(...batchInput);
+      } else if (batchInput && typeof batchInput === 'object') {
+        if (Array.isArray(batchInput.operations)) operations.push(...batchInput.operations);
+        if (typeof batchInput.scaffolded === 'boolean' && scaffolded === undefined) {
+          scaffolded = batchInput.scaffolded;
+        }
+      } else {
+        throw new Error('Expected --batch JSON to be an array or { operations, scaffolded? }');
+      }
+    }
+    if (values.node) {
+      const nodeValue = readInputJson(values.in);
+      operations.push({ op: values.replace ? 'replaceNode' : 'mergeNode', nodeId: values.node, value: nodeValue });
+    }
+    if (values['remove-node']) {
+      operations.push({ op: 'removeNode', nodeId: values['remove-node'] });
+    }
+    if (values.concept) {
+      const conceptValue = readInputJson(values.in);
+      operations.push({ op: 'upsertConcept', id: values.concept, value: conceptValue, replace: Boolean(values.replace) });
+    }
+    if (!operations.length && scaffolded === undefined) {
+      throw new Error('No patch operations provided (use --node, --remove-node, --concept, --scaffolded, or --batch)');
+    }
+    const result = patchFractalSpec(projectRoot, { archDir, operations, scaffolded });
+    if (values.json) console.log(JSON.stringify(result, null, 2));
+    else console.log(`applied ${result.applied.length} patch(es), validation ok=${result.ok}`);
     return;
   }
 

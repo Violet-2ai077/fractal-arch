@@ -8,6 +8,7 @@ import { buildEvidenceAllowlist, loadFractalModel, readEvidenceSnippet, withData
 
 const sourceDir = fileURLToPath(new URL('../', import.meta.url));
 const snapshotArtifacts = ['fractal.json', 'arch.config.json', 'facts.json'];
+
 // The scan shares the process but leaves its HTTP event loop available to other clients.
 if (parentPort && workerData?.operation === 'fractal-scan') {
   Promise.resolve(scanProject(workerData.projectRoot, {
@@ -42,6 +43,7 @@ export function publicFractalModel({ archDir, projectRoot, fileGraph, ...model }
   }
   return { ...portable(model), preview };
 }
+
 const maxSseBacklog = 65536;
 const maxSqlRows = 40;
 const fail = (status, message) => { throw Object.assign(new Error(message), { status }); };
@@ -59,18 +61,20 @@ function snapshotCache(archDir, rootDir, preview) {
     }));
   }
 
-  let cached, failed;
-  return () => {
-    let key;
+  let cached, failed, lastError = null;
+  function loadFresh() {
+    const key = fingerprint();
+    if (key === cached?.key) return { snapshot: cached, error: null };
+    if (cached && key === failed) return { snapshot: cached, error: lastError };
     try {
-      key = fingerprint();
-      if (key === cached?.key || (cached && key === failed)) return cached;
       const facts = JSON.parse(fs.readFileSync(artifact('facts.json'), 'utf8'));
       const graph = withDatabase(facts?.graph ?? {});
       if (!Array.isArray(graph.nodes) || !Array.isArray(graph.edges) ||
-          (graph.dbEdges !== undefined && !Array.isArray(graph.dbEdges))) throw new Error('Invalid scan');
+          (graph.dbEdges !== undefined && !Array.isArray(graph.dbEdges))) {
+        throw new Error('Invalid scan facts.json structure');
+      }
+      // Allow parseable models even when !model.validation.ok so Viewer acts as a real-time debugger.
       const model = loadFractalModel(archDir, { facts: { ...facts, graph }, projectRoot: rootDir });
-      if (!model.validation.ok) throw new Error('Invalid model');
       const allowlist = buildEvidenceAllowlist(model, graph, rootDir);
       const dbByTarget = new Map();
       for (const edge of graph.dbEdges ?? []) {
@@ -79,17 +83,37 @@ function snapshotCache(archDir, rootDir, preview) {
         dbByTarget.set(edge.to, edges);
       }
       if (fingerprint() !== key) throw new Error('扫描产物正在更新');
-      cached = { key, allowlist, dbByTarget, dbIndex: graph.dbIndex ?? { tables: {}, functions: {} }, body: JSON.stringify(publicFractalModel(model, preview)) };
+      cached = {
+        key,
+        allowlist,
+        dbByTarget,
+        dbIndex: graph.dbIndex ?? { tables: {}, functions: {} },
+        body: JSON.stringify(publicFractalModel(model, preview)),
+      };
       failed = undefined;
-      return cached;
-    } catch {
+      lastError = null;
+      return { snapshot: cached, error: null };
+    } catch (err) {
+      const message = err?.message || '架构文件解析失败';
       if (cached) {
         failed = key;
-        return cached;
+        lastError = message;
+        return { snapshot: cached, error: message };
       }
-      fail(503, '架构快照暂不可用');
+      throw Object.assign(new Error(message), { status: 503 });
+    }
+  }
+
+  const get = () => loadFresh().snapshot;
+  get.probe = () => {
+    try {
+      const { error } = loadFresh();
+      return error ? { ok: false, message: error } : { ok: true };
+    } catch (err) {
+      return { ok: false, message: err?.message || '架构文件解析失败' };
     }
   };
+  return get;
 }
 
 function privateIpv4(host) {
@@ -112,8 +136,10 @@ function sqlRows(snapshot, target, rootDir) {
   const edges = dbByTarget.get(target) ?? [];
   if (!object && !edges.length) fail(404, '扫描中没有该对象');
   const rows = object ? [{ file: object.definedIn, line: object.definedLine, operation: '定义' }] : [];
-  for (const edge of edges) for (const samples of Object.values(edge.samplesByKind ?? {})) {
-    for (const sample of samples.slice(0, 2)) rows.push({ ...sample, moduleId: edge.from });
+  for (const edge of edges) {
+    for (const samples of Object.values(edge.samplesByKind ?? {})) {
+      for (const sample of samples.slice(0, 2)) rows.push({ ...sample, moduleId: edge.from });
+    }
   }
   for (const link of object?.viaFunctions ?? []) {
     rows.push({ file: link.file, line: link.line, operation: link.operation, moduleId: link.functionId });
@@ -142,9 +168,16 @@ function sqlRows(snapshot, target, rootDir) {
 }
 
 export function createFractalServer({
-  projectRoot, archDir, viewerDir = path.join(sourceDir, 'viewer'), coreDir = path.join(sourceDir, 'core'),
-  host = '127.0.0.1', port = 4312, preview = !['127.0.0.1', 'localhost', '::1'].includes(host),
-  allowedHosts = [], maxSseClients = 64, allowPlugins = false,
+  projectRoot,
+  archDir,
+  viewerDir = path.join(sourceDir, 'viewer'),
+  coreDir = path.join(sourceDir, 'core'),
+  host = '127.0.0.1',
+  port = 4312,
+  preview = !['127.0.0.1', 'localhost', '::1'].includes(host),
+  allowedHosts = [],
+  maxSseClients = 64,
+  allowPlugins = false,
 } = {}) {
   archDir = path.resolve(projectRoot ?? '.', archDir ?? '.arch');
   const rootDir = path.resolve(projectRoot ?? path.dirname(archDir));
@@ -155,8 +188,10 @@ export function createFractalServer({
   if (host !== '0.0.0.0' && host !== '::') hosts.add(bound);
   const fallbackPrivate = host === '0.0.0.0' && configured.length === 0;
   const snapshot = snapshotCache(archDir, rootDir, preview);
-  const clients = new Set(), changes = new Set();
+  const clients = new Set();
+  const changes = new Set();
   let timer, scanner;
+
   function sendEvent(client, data) {
     const ready = client.writableLength <= maxSseBacklog && client.write(data) !== false;
     if (!ready || client.writableLength > maxSseBacklog) {
@@ -164,6 +199,17 @@ export function createFractalServer({
       client.destroy();
     }
   }
+
+  function broadcastChanges(changedFiles) {
+    // Always use the default SSE `data:` channel (never browser-reserved `event: error`).
+    const probe = snapshot.probe();
+    const payload = probe.ok
+      ? { type: 'update', changed: changedFiles }
+      : { type: 'parse-error', changed: changedFiles, message: probe.message };
+    const frame = 'data: ' + JSON.stringify(payload) + '\n\n';
+    for (const client of clients) sendEvent(client, frame);
+  }
+
   const watchers = new Map();
   function watchArtifacts() {
     if (!fs.statSync(archDir, { throwIfNoEntry: false })?.isDirectory()) {
@@ -177,9 +223,9 @@ export function createFractalServer({
       changes.add(name);
       clearTimeout(timer);
       timer = setTimeout(() => {
-        const data = 'data: ' + JSON.stringify({ changed: [...changes] }) + '\n\n';
-        for (const client of clients) sendEvent(client, data);
+        const list = [...changes];
         changes.clear();
+        broadcastChanges(list);
       }, 200);
     }));
   }
@@ -191,16 +237,20 @@ export function createFractalServer({
       res.setHeader('X-Content-Type-Options', 'nosniff');
       const authority = req.headers.host;
       if (!authority || !/^(?:\[[a-f\d:]+\]|[a-z\d.-]+)(?::\d+)?$/i.test(authority)) fail(403, 'Host 不受信任');
-      const origin = 'http://' + authority;
+      const forwardedProto = String(req.headers['x-forwarded-proto'] ?? '').split(',')[0].trim().toLowerCase();
+      const proto = forwardedProto === 'https' || req.socket?.encrypted ? 'https' : 'http';
+      const origin = `${proto}://${authority}`;
+      const allowedOrigins = new Set([`http://${authority}`, `https://${authority}`]);
       let hostname;
       try { hostname = new URL(origin).hostname; }
       catch { fail(403, 'Host 不受信任'); }
       if (!hosts.has(hostname) && !(fallbackPrivate && privateIpv4(hostname))) fail(403, 'Host 不受信任');
       const url = new URL(req.url, origin);
       const route = decodeURIComponent(url.pathname);
+
       if (req.method === 'POST') {
         if (preview) fail(403, '预览模式仅支持只读浏览');
-        if ((req.headers.origin && req.headers.origin !== origin) || req.headers['sec-fetch-site'] === 'cross-site') {
+        if ((req.headers.origin && !allowedOrigins.has(req.headers.origin)) || req.headers['sec-fetch-site'] === 'cross-site') {
           fail(403, '仅允许同源写入');
         }
         if (route !== '/api/scan') fail(404, '未找到');
@@ -222,6 +272,7 @@ export function createFractalServer({
         watchArtifacts();
         return json(res, result);
       }
+
       if (req.method !== 'GET') fail(405, '请求方法无效');
       if (route === '/api/fractal') {
         const { body } = snapshot();
@@ -248,7 +299,20 @@ export function createFractalServer({
         sendEvent(res, 'retry: 1500\n: connected\n\n');
         return;
       }
-      if (['/', '/viewer/styles.css', '/viewer/app.js', '/viewer/embed.js', '/core/layout.mjs'].includes(route)) {
+
+      const staticRoutes = [
+        '/',
+        '/viewer/styles.css',
+        '/viewer/app.js',
+        '/viewer/embed.js',
+        '/viewer/state.js',
+        '/viewer/canvas.js',
+        '/viewer/interactions.js',
+        '/viewer/inspector.js',
+        '/viewer/matrix.js',
+        '/core/layout.mjs',
+      ];
+      if (staticRoutes.includes(route)) {
         const relative = route === '/' ? 'index.html' : path.posix.basename(route);
         const base = fs.realpathSync(route.startsWith('/core/') ? coreDir : viewerDir);
         const file = fs.realpathSync(path.join(base, relative));
@@ -267,6 +331,7 @@ export function createFractalServer({
       return json(res, { error: message }, status);
     }
   });
+
   const cleanup = () => {
     clearTimeout(timer);
     for (const watcher of watchers.values()) watcher.close();
@@ -279,5 +344,7 @@ export function createFractalServer({
   const close = server.close.bind(server);
   server.close = (...args) => { cleanup(); return close(...args); };
   server.fractalListen = () => server.listen(port, host);
+  // Expose for deterministic testing of SSE parse-error notifications.
+  server._broadcastChanges = broadcastChanges;
   return server;
 }

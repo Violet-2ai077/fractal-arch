@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 2,
+  "projectName": "fractal-arch",
+  "rootId": "system",
+  "modules": [
+    {
+      "id": "bin",
+      "label": "CLI 入口",
+      "role": "process",
+      "tier": 0,
+      "paths": ["bin"]
+    },
+    {
+      "id": "agent",
+      "label": "Agent 协作工具",
+      "role": "process",
+      "tier": 1,
+      "paths": ["src/agent"]
+    },
+    {
+      "id": "scanner",
+      "label": "确定性扫描引擎",
+      "role": "process",
+      "tier": 1,
+      "paths": ["src/scanner"]
+    },
+    {
+      "id": "server",
+      "label": "实时排错工作台 Server",
+      "role": "process",
+      "tier": 1,
+      "paths": ["src/server"]
+    },
+    {
+      "id": "viewer",
+      "label": "交互式分形浏览器",
+      "role": "process",
+      "tier": 1,
+      "paths": ["src/viewer"]
+    },
+    {
+      "id": "core",
+      "label": "分形核心引擎",
+      "role": "foundation",
+      "tier": 2,
+      "paths": ["src/core"]
+    }
+  ],
+  "exclude": [
+    { "path": "test", "reason": "自动化测试套件，非生产运行时模块" }
+  ],
+  "forbidden": [
+    { "from": "core", "to": "scanner", "reason": "核心模型引擎不得反向依赖扫描器" },
+    { "from": "core", "to": "server", "reason": "核心模型引擎不得反向依赖 HTTP 服务端" },
+    { "from": "core", "to": "viewer", "reason": "核心模型引擎不得反向依赖前端视图" },
+    { "from": "viewer", "to": "server", "reason": "浏览器 ESM 视图不得直接引入 Node 服务端代码" },
+    { "from": "viewer", "to": "scanner", "reason": "浏览器 ESM 视图不得直接引入 Node 扫描器" }
+  ],
+  "plugins": [],
+  "truth": {
+    "ignoreRuntimeFrom": []
+  }
+}

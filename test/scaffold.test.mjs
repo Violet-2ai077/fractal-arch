@@ -69,7 +69,7 @@ test('no-AI scan --init on fractal-arch itself discovers bin/core/scanner/server
 
   const result = await scanProject(repoRoot, { archDir: tempArch, init: true });
   const moduleIds = result.config.modules.map(m => m.id).sort();
-  assert.deepEqual(moduleIds, ['bin', 'core', 'scanner', 'server', 'viewer']);
+  assert.deepEqual(moduleIds, ['agent', 'bin', 'core', 'scanner', 'server', 'viewer']);
   assert.ok(result.config.exclude.some(e => (typeof e === 'string' ? e : e.path) === 'test'));
   assert.deepEqual(result.unmappedTerritories, []);
 

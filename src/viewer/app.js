@@ -10,7 +10,7 @@ viewer = mountFractalViewer(document.getElementById('app'), {
   apiBase: '', enableSse: true,
   onModelChange(model) {
     rootId = model.rootId;
-    document.title = model.nodes[model.rootId].name;
+    document.title = model.nodes?.[model.rootId]?.name || model.rootId || 'Fractal Architecture';
     if (!initialized) { initialized = true; queueMicrotask(fromHash); }
   },
   onNavigate(id) {

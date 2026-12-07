@@ -1,0 +1,2135 @@
+{
+  "schemaVersion": 2,
+  "rootId": "system",
+  "scaffolded": false,
+  "nodes": {
+    "system": {
+      "name": "fractal-arch",
+      "role": "system",
+      "children": [
+        "mod:agent",
+        "mod:bin",
+        "mod:core",
+        "mod:scanner",
+        "mod:server",
+        "mod:viewer"
+      ],
+      "inputs": [
+        {
+          "id": "in:bin",
+          "label": "bin entry",
+          "medium": "contract"
+        },
+        {
+          "id": "in:scanner",
+          "label": "scanner entry",
+          "medium": "contract"
+        },
+        {
+          "id": "in:server",
+          "label": "server entry",
+          "medium": "contract"
+        },
+        {
+          "id": "in:viewer",
+          "label": "viewer entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:core",
+          "label": "core output",
+          "medium": "contract"
+        }
+      ],
+      "links": [
+        {
+          "id": "edge:0",
+          "from": {
+            "node": "mod:agent",
+            "port": "out:edge:0"
+          },
+          "to": {
+            "node": "mod:core",
+            "port": "in:edge:0"
+          },
+          "label": "agent → core",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "agent->core"
+          ]
+        },
+        {
+          "id": "edge:1",
+          "from": {
+            "node": "mod:bin",
+            "port": "out:edge:1"
+          },
+          "to": {
+            "node": "mod:agent",
+            "port": "in:edge:1"
+          },
+          "label": "bin → agent",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "bin->agent"
+          ]
+        },
+        {
+          "id": "edge:2",
+          "from": {
+            "node": "mod:bin",
+            "port": "out:edge:2"
+          },
+          "to": {
+            "node": "mod:core",
+            "port": "in:edge:2"
+          },
+          "label": "bin → core",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "bin->core"
+          ]
+        },
+        {
+          "id": "edge:3",
+          "from": {
+            "node": "mod:bin",
+            "port": "out:edge:3"
+          },
+          "to": {
+            "node": "mod:scanner",
+            "port": "in:edge:3"
+          },
+          "label": "bin → scanner",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "bin->scanner"
+          ]
+        },
+        {
+          "id": "edge:4",
+          "from": {
+            "node": "mod:bin",
+            "port": "out:edge:4"
+          },
+          "to": {
+            "node": "mod:server",
+            "port": "in:edge:4"
+          },
+          "label": "bin → server",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "bin->server"
+          ]
+        },
+        {
+          "id": "edge:5",
+          "from": {
+            "node": "mod:scanner",
+            "port": "out:edge:5"
+          },
+          "to": {
+            "node": "mod:core",
+            "port": "in:edge:5"
+          },
+          "label": "scanner → core",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "scanner->core"
+          ]
+        },
+        {
+          "id": "edge:6",
+          "from": {
+            "node": "mod:server",
+            "port": "out:edge:6"
+          },
+          "to": {
+            "node": "mod:core",
+            "port": "in:edge:6"
+          },
+          "label": "server → core",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "server->core"
+          ]
+        },
+        {
+          "id": "edge:7",
+          "from": {
+            "node": "mod:server",
+            "port": "out:edge:7"
+          },
+          "to": {
+            "node": "mod:scanner",
+            "port": "in:edge:7"
+          },
+          "label": "server → scanner",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "server->scanner"
+          ]
+        },
+        {
+          "id": "edge:8",
+          "from": {
+            "node": "mod:viewer",
+            "port": "out:edge:8"
+          },
+          "to": {
+            "node": "mod:core",
+            "port": "in:edge:8"
+          },
+          "label": "viewer → core",
+          "medium": "import",
+          "kind": "primary",
+          "coveredEdges": [
+            "viewer->core"
+          ]
+        },
+        {
+          "id": "in:bin",
+          "from": {
+            "node": "$self",
+            "port": "in:bin"
+          },
+          "to": {
+            "node": "mod:bin",
+            "port": "in:boundary"
+          },
+          "label": "bin entry",
+          "medium": "contract",
+          "kind": "primary"
+        },
+        {
+          "id": "out:core",
+          "from": {
+            "node": "mod:core",
+            "port": "out:boundary"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:core"
+          },
+          "label": "core output",
+          "medium": "contract",
+          "kind": "primary"
+        },
+        {
+          "id": "in:scanner",
+          "from": {
+            "node": "$self",
+            "port": "in:scanner"
+          },
+          "to": {
+            "node": "mod:scanner",
+            "port": "in:boundary"
+          },
+          "label": "scanner entry",
+          "medium": "contract",
+          "kind": "primary"
+        },
+        {
+          "id": "in:server",
+          "from": {
+            "node": "$self",
+            "port": "in:server"
+          },
+          "to": {
+            "node": "mod:server",
+            "port": "in:boundary"
+          },
+          "label": "server entry",
+          "medium": "contract",
+          "kind": "primary"
+        },
+        {
+          "id": "in:viewer",
+          "from": {
+            "node": "$self",
+            "port": "in:viewer"
+          },
+          "to": {
+            "node": "mod:viewer",
+            "port": "in:boundary"
+          },
+          "label": "viewer entry",
+          "medium": "contract",
+          "kind": "primary"
+        }
+      ],
+      "subtitle": "Agent-Native 架构编译器、证据验证器与交互式浏览器",
+      "summary": "零运行时依赖的分形架构引擎：通过确定性地形普查（census）与静态扫描（scanner）产出源码事实，经核心编译器（core）完成端口守恒校验与 FACT 实证归因，供 Coding Agent（agent）增量合成并由实时排错工作台（server + viewer）交互浏览。",
+      "why": "将物理目录边界、确定性扫描事实与业务语义模型严格分离，既消除 AI 幻觉又避免纯目录规则误判，同时保持核心包零运行时依赖与浏览器原生 ESM 嵌入能力。",
+      "owns": [
+        "Schema v2 统一分形架构契约（arch.config.json + fractal.json + facts.json）",
+        "确定性扫描、端口守恒校验、FACT/INFERENCE/DEBT/CONFLICT 实证分类与 IOAYN 因果追踪",
+        "面向 Coding Agent 的 census/context/patch/validate/skill 闭环工具与实时排错工作台"
+      ],
+      "invariants": [
+        "核心包保持零运行时依赖，禁止引入第三方 runtime dependencies",
+        "所有容器层边界端口必须满足端口守恒，L1 模块容器严禁写入静态 portMappings",
+        "非内置外部提取器插件默认拒绝加载，必须显式传入 --allow-plugins 且 preview 模式强制禁用",
+        "fileGraph 原始文件级依赖图严禁经 publicFractalModel 透传给前端"
+      ],
+      "flows": [
+        {
+          "id": "agent-synthesis-loop",
+          "name": "Agent 闭环合成与门禁校验",
+          "summary": "CLI 驱动地形普查、确定性扫描、上下文打包与原子修补，最终通过核心引擎端口守恒与反幻觉门禁。",
+          "steps": [
+            {
+              "order": 1,
+              "nodeId": "mod:bin",
+              "linkId": "in:bin",
+              "packet": "CLI 命令参数",
+              "action": "解析 census/scan/context/patch/validate 子命令与 --arch-dir"
+            },
+            {
+              "order": 2,
+              "nodeId": "mod:scanner",
+              "linkId": "edge:3",
+              "packet": "扫描配置",
+              "action": "执行地形普查、插件安全加载与多语言静态事实提取，写入 facts.json"
+            },
+            {
+              "order": 3,
+              "nodeId": "mod:agent",
+              "linkId": "edge:1",
+              "packet": "Token 预算与补丁",
+              "action": "生成分层证据包 context 或执行原子局部/批量 patch"
+            },
+            {
+              "order": 4,
+              "nodeId": "mod:core",
+              "linkId": "edge:0",
+              "packet": "Schema v2 规格与事实",
+              "action": "编译分形树、执行 FACT 实证归因与严格端口守恒门禁校验"
+            }
+          ],
+          "outputLinkId": "out:core"
+        },
+        {
+          "id": "live-workbench",
+          "name": "实时排错工作台浏览",
+          "summary": "CLI 启动本地 HTTP/SSE 服务，在 Worker 中异步重扫并向浏览器 ESM 视图推送模型与安全源码证据。",
+          "steps": [
+            {
+              "order": 1,
+              "nodeId": "mod:bin",
+              "linkId": "in:bin",
+              "packet": "serve 启动参数",
+              "action": "按 host/port/preview/allow-plugins 启动服务并在缺失 facts.json 时先执行扫描"
+            },
+            {
+              "order": 2,
+              "nodeId": "mod:server",
+              "linkId": "edge:4",
+              "packet": "HTTP / SSE 请求",
+              "action": "放行校验失败模型用于排错，拦截跨源写操作并通过默认 SSE data 通道推送 parse-error"
+            },
+            {
+              "order": 3,
+              "nodeId": "mod:core",
+              "linkId": "edge:6",
+              "packet": "架构快照与证据白名单",
+              "action": "编译公开只读模型并派生证据白名单安全读取源码片段"
+            }
+          ],
+          "outputLinkId": "out:core"
+        }
+      ]
+    },
+    "mod:agent": {
+      "name": "Agent 协作工具",
+      "role": "process",
+      "moduleId": "agent",
+      "inputs": [
+        {
+          "id": "in:edge:1",
+          "label": "bin → agent",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:edge:0",
+          "label": "agent → core",
+          "medium": "import"
+        }
+      ],
+      "children": [
+        "comp:agent:root"
+      ],
+      "links": [
+        {
+          "id": "b:out:edge:0",
+          "from": {
+            "node": "comp:agent:root",
+            "port": "out:b:edge:0"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:0"
+          },
+          "label": "agent → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:1",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:1"
+          },
+          "to": {
+            "node": "comp:agent:root",
+            "port": "in:b:edge:1"
+          },
+          "label": "bin → agent",
+          "medium": "import",
+          "kind": "primary"
+        }
+      ],
+      "evidenceFiles": [
+        "src/agent/context.mjs",
+        "src/agent/patch.mjs",
+        "src/agent/skill.mjs"
+      ],
+      "tier": 1,
+      "subtitle": "src/agent/*",
+      "summary": "面向 Coding Agent 的架构合成辅助层，提供 Token 预算化上下文打包（context）、事务性局部/批量修补（patch）与内置 Skill 分发（skill）。",
+      "why": "避免 Agent 在大仓中整文件覆写数千行 fractal.json 导致结构损坏或上下文超限，用确定性小工具固化高效协作契约。",
+      "owns": [
+        "Token 预算化分层证据包与确定性截断",
+        "fractal.json 单节点浅合并/替换与原子 --batch 事务写入",
+        "内置 SKILL.md 读取与安装"
+      ],
+      "invariants": [
+        "patch 在写入磁盘前必须校验节点结构并通过临时文件原子替换",
+        "context 超出预算时必须确定性截断并回报 truncatedCount"
+      ]
+    },
+    "comp:agent:root": {
+      "name": "Context / Patch / Skill 工具集",
+      "role": "component",
+      "moduleId": "agent",
+      "inputs": [
+        {
+          "id": "in:b:edge:1",
+          "label": "bin → agent",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:b:edge:0",
+          "label": "agent → core",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/agent/context.mjs",
+        "src/agent/patch.mjs",
+        "src/agent/skill.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:b:edge:1",
+          "output": "out:b:edge:0"
+        }
+      ],
+      "summary": "实现 buildAgentContext、patchFractalSpec 以及内置 SKILL.md 的读取与安装。",
+      "why": "将 Agent 读写接口收口于独立模块，保持 core 编译层纯净无副作用。",
+      "owns": [
+        "Token 预算证据打包",
+        "事务性 JSON 修补",
+        "Skill 资产分发"
+      ]
+    },
+    "mod:bin": {
+      "name": "CLI 入口",
+      "role": "process",
+      "moduleId": "bin",
+      "inputs": [
+        {
+          "id": "in:boundary",
+          "label": "bin entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:edge:1",
+          "label": "bin → agent",
+          "medium": "import"
+        },
+        {
+          "id": "out:edge:2",
+          "label": "bin → core",
+          "medium": "import"
+        },
+        {
+          "id": "out:edge:3",
+          "label": "bin → scanner",
+          "medium": "import"
+        },
+        {
+          "id": "out:edge:4",
+          "label": "bin → server",
+          "medium": "import"
+        }
+      ],
+      "children": [
+        "comp:bin:root"
+      ],
+      "links": [
+        {
+          "id": "b:out:edge:1",
+          "from": {
+            "node": "comp:bin:root",
+            "port": "out:b:edge:1"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:1"
+          },
+          "label": "bin → agent",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:2",
+          "from": {
+            "node": "comp:bin:root",
+            "port": "out:b:edge:2"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:2"
+          },
+          "label": "bin → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:3",
+          "from": {
+            "node": "comp:bin:root",
+            "port": "out:b:edge:3"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:3"
+          },
+          "label": "bin → scanner",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:4",
+          "from": {
+            "node": "comp:bin:root",
+            "port": "out:b:edge:4"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:4"
+          },
+          "label": "bin → server",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:boundary",
+          "from": {
+            "node": "$self",
+            "port": "in:boundary"
+          },
+          "to": {
+            "node": "comp:bin:root",
+            "port": "in:b:boundary"
+          },
+          "label": "bin entry",
+          "medium": "contract",
+          "kind": "primary"
+        }
+      ],
+      "evidenceFiles": [
+        "bin/fractal-arch.mjs"
+      ],
+      "tier": 0,
+      "subtitle": "bin/fractal-arch.mjs",
+      "summary": "统一命令行调度器，提供 census / scan / context / patch / validate / serve / export / skill 全部子命令与一致的 --arch-dir 路径解析语义。",
+      "why": "单一轻量 CLI 入口统一约束退出码（含 validate --strict）、安全开关（--allow-plugins）与参数校验，同时适配人类终端与 Coding Agent 自动化调用。",
+      "owns": [
+        "CLI 参数解析与子命令分发",
+        "validate --strict 退出码控制与 export 便携模型输出"
+      ],
+      "invariants": [
+        "除 skill 外所有命令统一支持相对项目根的 --arch-dir 解析",
+        "serve --preview 强制向服务与扫描器传递 allowPlugins: false"
+      ]
+    },
+    "comp:bin:root": {
+      "name": "CLI 命令分发器",
+      "role": "component",
+      "moduleId": "bin",
+      "inputs": [
+        {
+          "id": "in:b:boundary",
+          "label": "bin entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:b:edge:1",
+          "label": "bin → agent",
+          "medium": "import"
+        },
+        {
+          "id": "out:b:edge:2",
+          "label": "bin → core",
+          "medium": "import"
+        },
+        {
+          "id": "out:b:edge:3",
+          "label": "bin → scanner",
+          "medium": "import"
+        },
+        {
+          "id": "out:b:edge:4",
+          "label": "bin → server",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "bin/fractal-arch.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:1"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:2"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:3"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:4"
+        }
+      ],
+      "summary": "解析命令行参数并编排 scanner、agent、core 与 server 模块完成各子命令执行。",
+      "why": "集中管理命令行契约与错误退出码。",
+      "owns": [
+        "子命令解析与 stdin/stdout JSON 协议处理"
+      ]
+    },
+    "mod:core": {
+      "name": "分形核心引擎",
+      "role": "foundation",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:edge:0",
+          "label": "agent → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:edge:2",
+          "label": "bin → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:edge:5",
+          "label": "scanner → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:edge:6",
+          "label": "server → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:edge:8",
+          "label": "viewer → core",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:boundary",
+          "label": "core output",
+          "medium": "contract"
+        }
+      ],
+      "children": [
+        "comp:core:model",
+        "comp:core:schema",
+        "comp:core:compile",
+        "comp:core:cognition",
+        "comp:core:concepts",
+        "comp:core:epistemic",
+        "comp:core:other"
+      ],
+      "links": [
+        {
+          "id": "int:0",
+          "from": {
+            "node": "comp:core:cognition",
+            "port": "out:to:schema:import"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:cognition:import"
+          },
+          "label": "cognition → schema",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:1",
+          "from": {
+            "node": "comp:core:compile",
+            "port": "out:to:cognition:import"
+          },
+          "to": {
+            "node": "comp:core:cognition",
+            "port": "in:from:compile:import"
+          },
+          "label": "compile → cognition",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:2",
+          "from": {
+            "node": "comp:core:compile",
+            "port": "out:to:concepts:import"
+          },
+          "to": {
+            "node": "comp:core:concepts",
+            "port": "in:from:compile:import"
+          },
+          "label": "compile → concepts",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:3",
+          "from": {
+            "node": "comp:core:compile",
+            "port": "out:to:epistemic:import"
+          },
+          "to": {
+            "node": "comp:core:epistemic",
+            "port": "in:from:compile:import"
+          },
+          "label": "compile → epistemic",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:4",
+          "from": {
+            "node": "comp:core:compile",
+            "port": "out:to:other:import"
+          },
+          "to": {
+            "node": "comp:core:other",
+            "port": "in:from:compile:import"
+          },
+          "label": "compile → other",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:5",
+          "from": {
+            "node": "comp:core:compile",
+            "port": "out:to:schema:import"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:compile:import"
+          },
+          "label": "compile → schema",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:6",
+          "from": {
+            "node": "comp:core:concepts",
+            "port": "out:to:schema:import"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:concepts:import"
+          },
+          "label": "concepts → schema",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:7",
+          "from": {
+            "node": "comp:core:epistemic",
+            "port": "out:to:schema:import"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:epistemic:import"
+          },
+          "label": "epistemic → schema",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:8",
+          "from": {
+            "node": "comp:core:model",
+            "port": "out:to:cognition:import"
+          },
+          "to": {
+            "node": "comp:core:cognition",
+            "port": "in:from:model:import"
+          },
+          "label": "model → cognition",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:9",
+          "from": {
+            "node": "comp:core:model",
+            "port": "out:to:compile:import"
+          },
+          "to": {
+            "node": "comp:core:compile",
+            "port": "in:from:model:import"
+          },
+          "label": "model → compile",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:10",
+          "from": {
+            "node": "comp:core:model",
+            "port": "out:to:concepts:import"
+          },
+          "to": {
+            "node": "comp:core:concepts",
+            "port": "in:from:model:import"
+          },
+          "label": "model → concepts",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:11",
+          "from": {
+            "node": "comp:core:model",
+            "port": "out:to:epistemic:import"
+          },
+          "to": {
+            "node": "comp:core:epistemic",
+            "port": "in:from:model:import"
+          },
+          "label": "model → epistemic",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:12",
+          "from": {
+            "node": "comp:core:model",
+            "port": "out:to:other:import"
+          },
+          "to": {
+            "node": "comp:core:other",
+            "port": "in:from:model:import"
+          },
+          "label": "model → other",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:13",
+          "from": {
+            "node": "comp:core:model",
+            "port": "out:to:schema:import"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:model:import"
+          },
+          "label": "model → schema",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "int:14",
+          "from": {
+            "node": "comp:core:other",
+            "port": "out:to:schema:import"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:other:import"
+          },
+          "label": "other → schema",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:0:0",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:0"
+          },
+          "to": {
+            "node": "comp:core:model",
+            "port": "in:b:edge:0"
+          },
+          "label": "agent → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:0:1",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:0"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:b:edge:0"
+          },
+          "label": "agent → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:2",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:2"
+          },
+          "to": {
+            "node": "comp:core:model",
+            "port": "in:b:edge:2"
+          },
+          "label": "bin → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:5:0",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:5"
+          },
+          "to": {
+            "node": "comp:core:other",
+            "port": "in:b:edge:5"
+          },
+          "label": "scanner → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:5:1",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:5"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:b:edge:5"
+          },
+          "label": "scanner → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:6",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:6"
+          },
+          "to": {
+            "node": "comp:core:model",
+            "port": "in:b:edge:6"
+          },
+          "label": "server → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:8",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:8"
+          },
+          "to": {
+            "node": "comp:core:other",
+            "port": "in:b:edge:8"
+          },
+          "label": "viewer → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:boundary",
+          "from": {
+            "node": "comp:core:schema",
+            "port": "out:b:boundary"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:boundary"
+          },
+          "label": "core output",
+          "medium": "contract",
+          "kind": "primary"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/cognition.mjs",
+        "src/core/compile.mjs",
+        "src/core/concepts.mjs",
+        "src/core/epistemic.mjs",
+        "src/core/evidence.mjs",
+        "src/core/layout.mjs",
+        "src/core/model.mjs",
+        "src/core/scaffold.mjs",
+        "src/core/schema.mjs",
+        "src/core/validate.mjs"
+      ],
+      "tier": 2,
+      "subtitle": "src/core/*",
+      "summary": "纯确定性分形模型编译器、端口守恒与反幻觉验证器、实证归因与认知统计引擎、真实 L2 脚手架生成器、证据安全读取器与通用布局/IOAYN 追踪引擎。",
+      "why": "作为所有上层（CLI、Scanner、Agent、Server、Viewer）的唯一架构真相来源，以结构与角色谓词统一支持 3 层与 4 层分形树。",
+      "owns": [
+        "Schema v2 角色谓词与数据结构契约",
+        "分形树编译、事实挂载、FACT/INFERENCE/DEBT/CONFLICT 归因与认知聚合",
+        "端口守恒、反幻觉诊断（overbroad/cross-module/unmapped/stale）与 --strict 门禁",
+        "真实 L2 聚类脚手架、安全证据白名单与确定性正交布局/IOAYN 追踪"
+      ],
+      "invariants": [
+        "严禁使用数字 node.level 推断角色语义，统一采用 isInternalRole / isModuleContainer / isInternalNode",
+        "核心模块保持零运行时依赖，layout.mjs 保持浏览器无依赖独立运行",
+        "证据读取必须拒绝路径穿越、绝对路径、越权符号链接与敏感密钥文件"
+      ]
+    },
+    "comp:core:model": {
+      "name": "Core 统一公开入口",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:b:edge:0",
+          "label": "agent → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:edge:2",
+          "label": "bin → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:edge:6",
+          "label": "server → core",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:cognition:import",
+          "label": "model → cognition",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:compile:import",
+          "label": "model → compile",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:concepts:import",
+          "label": "model → concepts",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:epistemic:import",
+          "label": "model → epistemic",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:other:import",
+          "label": "model → other",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:schema:import",
+          "label": "model → schema",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/model.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:b:edge:0",
+          "output": "out:to:cognition:import"
+        },
+        {
+          "input": "in:b:edge:0",
+          "output": "out:to:compile:import"
+        },
+        {
+          "input": "in:b:edge:0",
+          "output": "out:to:concepts:import"
+        },
+        {
+          "input": "in:b:edge:0",
+          "output": "out:to:epistemic:import"
+        },
+        {
+          "input": "in:b:edge:0",
+          "output": "out:to:other:import"
+        },
+        {
+          "input": "in:b:edge:0",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:b:edge:2",
+          "output": "out:to:cognition:import"
+        },
+        {
+          "input": "in:b:edge:2",
+          "output": "out:to:compile:import"
+        },
+        {
+          "input": "in:b:edge:2",
+          "output": "out:to:concepts:import"
+        },
+        {
+          "input": "in:b:edge:2",
+          "output": "out:to:epistemic:import"
+        },
+        {
+          "input": "in:b:edge:2",
+          "output": "out:to:other:import"
+        },
+        {
+          "input": "in:b:edge:2",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:b:edge:6",
+          "output": "out:to:cognition:import"
+        },
+        {
+          "input": "in:b:edge:6",
+          "output": "out:to:compile:import"
+        },
+        {
+          "input": "in:b:edge:6",
+          "output": "out:to:concepts:import"
+        },
+        {
+          "input": "in:b:edge:6",
+          "output": "out:to:epistemic:import"
+        },
+        {
+          "input": "in:b:edge:6",
+          "output": "out:to:other:import"
+        },
+        {
+          "input": "in:b:edge:6",
+          "output": "out:to:schema:import"
+        }
+      ],
+      "summary": "对外导出 Schema 谓词、编译、校验、实证、认知、概念、证据与 tracePortPath 等全部核心 API。",
+      "why": "稳定对外导出面，隔离内部子模块重构。",
+      "owns": [
+        "core 模块公开导出聚合"
+      ]
+    },
+    "comp:core:schema": {
+      "name": "Schema v2 契约与角色谓词",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:cognition:import",
+          "label": "cognition → schema",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:compile:import",
+          "label": "compile → schema",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:concepts:import",
+          "label": "concepts → schema",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:epistemic:import",
+          "label": "epistemic → schema",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:model:import",
+          "label": "model → schema",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:other:import",
+          "label": "other → schema",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:edge:0",
+          "label": "agent → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:edge:5",
+          "label": "scanner → core",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:b:boundary",
+          "label": "core output",
+          "medium": "contract"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/schema.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:cognition:import",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:from:compile:import",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:from:concepts:import",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:from:epistemic:import",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:from:other:import",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:b:edge:0",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:b:edge:5",
+          "output": "out:b:boundary"
+        }
+      ],
+      "summary": "定义 Schema v2 常量、合法角色集（含 domain）、结构角色谓词、宽泛通配符检测与数据库投影辅助。",
+      "why": "以单一事实源消除全仓散落的 level 硬编码与重复模式匹配逻辑。",
+      "owns": [
+        "isInternalRole",
+        "isModuleContainer",
+        "isInternalNode",
+        "isOverbroadEdgePattern",
+        "withDatabase"
+      ]
+    },
+    "comp:core:compile": {
+      "name": "分形树编译与事实挂载",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:model:import",
+          "label": "model → compile",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:cognition:import",
+          "label": "compile → cognition",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:concepts:import",
+          "label": "compile → concepts",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:epistemic:import",
+          "label": "compile → epistemic",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:other:import",
+          "label": "compile → other",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:schema:import",
+          "label": "compile → schema",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/compile.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:cognition:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:concepts:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:epistemic:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:other:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:schema:import"
+        }
+      ],
+      "summary": "从 arch.config.json、fractal.json 与 facts.json 编译完整分形树，挂载文件/路由/SQL 指标、状态滚升与搜索索引。",
+      "why": "统一加载与编译流程，彻底剥离历史多格式兼容包袱。",
+      "owns": [
+        "compileFractalModel",
+        "loadFractalModel",
+        "attachFacts"
+      ]
+    },
+    "comp:core:cognition": {
+      "name": "认知缺口聚合引擎",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:compile:import",
+          "label": "compile → cognition",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:model:import",
+          "label": "model → cognition",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:schema:import",
+          "label": "cognition → schema",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/cognition.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:compile:import",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:schema:import"
+        }
+      ],
+      "summary": "自底向上汇总各节点的实证/推导/债务/冲突连线数、未声明耦合数与证据缺口状态。",
+      "why": "提供一眼可识别的架构健康度与证据完整度指标。",
+      "owns": [
+        "attachCognition"
+      ]
+    },
+    "comp:core:concepts": {
+      "name": "概念防线索引器",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:compile:import",
+          "label": "compile → concepts",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:model:import",
+          "label": "model → concepts",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:schema:import",
+          "label": "concepts → schema",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/concepts.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:compile:import",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:schema:import"
+        }
+      ],
+      "summary": "按正则模式或显式节点列表投影横切架构概念防线与不变量分布。",
+      "why": "将散落在不同层级的安全与工程防线汇聚为可交互投影。",
+      "owns": [
+        "indexConcepts"
+      ]
+    },
+    "comp:core:epistemic": {
+      "name": "实证归因引擎",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:compile:import",
+          "label": "compile → epistemic",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:model:import",
+          "label": "model → epistemic",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:schema:import",
+          "label": "epistemic → schema",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/epistemic.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:compile:import",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:schema:import"
+        }
+      ],
+      "summary": "按模块级运行时边、数据库 bay/对象边、模块内 fileGraph 边与同文件流转对每条连线进行 FACT/INFERENCE/DEBT/CONFLICT 分类。",
+      "why": "让每条架构连线背后的静态证据清晰可查，区分事实与语义推导。",
+      "owns": [
+        "attachEpistemic"
+      ]
+    },
+    "comp:core:other": {
+      "name": "校验、证据、脚手架与布局子系统",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:compile:import",
+          "label": "compile → other",
+          "medium": "import"
+        },
+        {
+          "id": "in:from:model:import",
+          "label": "model → other",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:edge:5",
+          "label": "scanner → core",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:edge:8",
+          "label": "viewer → core",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:schema:import",
+          "label": "other → schema",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/evidence.mjs",
+        "src/core/layout.mjs",
+        "src/core/scaffold.mjs",
+        "src/core/validate.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:compile:import",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:from:model:import",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:b:edge:5",
+          "output": "out:to:schema:import"
+        }
+      ],
+      "summary": "包含反幻觉门禁验证器（validate.mjs）、安全证据白名单读取器（evidence.mjs）、真实 L2 脚手架生成器（scaffold.mjs）与正交布局/IOAYN 追踪引擎（layout.mjs）。",
+      "why": "共同支撑编译校验、安全证据预览、无 AI 初始化与前端确定性几何布局。",
+      "owns": [
+        "validateFractalModel",
+        "buildEvidenceAllowlist",
+        "readEvidenceSnippet",
+        "scaffoldFractalSpec",
+        "layoutLevel",
+        "tracePortPath"
+      ]
+    },
+    "mod:scanner": {
+      "name": "确定性扫描引擎",
+      "role": "process",
+      "moduleId": "scanner",
+      "inputs": [
+        {
+          "id": "in:edge:3",
+          "label": "bin → scanner",
+          "medium": "import"
+        },
+        {
+          "id": "in:edge:7",
+          "label": "server → scanner",
+          "medium": "import"
+        },
+        {
+          "id": "in:boundary",
+          "label": "scanner entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:edge:5",
+          "label": "scanner → core",
+          "medium": "import"
+        }
+      ],
+      "children": [
+        "comp:scanner:root",
+        "comp:scanner:extractors"
+      ],
+      "links": [
+        {
+          "id": "int:0",
+          "from": {
+            "node": "comp:scanner:root",
+            "port": "out:to:extractors:import"
+          },
+          "to": {
+            "node": "comp:scanner:extractors",
+            "port": "in:from:root:import"
+          },
+          "label": "root → extractors",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:3",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:3"
+          },
+          "to": {
+            "node": "comp:scanner:root",
+            "port": "in:b:edge:3"
+          },
+          "label": "bin → scanner",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:5",
+          "from": {
+            "node": "comp:scanner:root",
+            "port": "out:b:edge:5"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:5"
+          },
+          "label": "scanner → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:edge:7",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:7"
+          },
+          "to": {
+            "node": "comp:scanner:root",
+            "port": "in:b:edge:7"
+          },
+          "label": "server → scanner",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:boundary",
+          "from": {
+            "node": "$self",
+            "port": "in:boundary"
+          },
+          "to": {
+            "node": "comp:scanner:root",
+            "port": "in:b:boundary"
+          },
+          "label": "scanner entry",
+          "medium": "contract",
+          "kind": "primary"
+        }
+      ],
+      "evidenceFiles": [
+        "src/scanner/census.mjs",
+        "src/scanner/extractors/python.mjs",
+        "src/scanner/extractors/sql.mjs",
+        "src/scanner/extractors/ts-js.mjs",
+        "src/scanner/git-status.mjs",
+        "src/scanner/index.mjs",
+        "src/scanner/plugin-loader.mjs",
+        "src/scanner/project.mjs"
+      ],
+      "tier": 1,
+      "subtitle": "src/scanner/*",
+      "summary": "语言无关仓库地形普查（census）、防 RCE 异步插件加载器（plugin-loader）、多语言提取器（TS/JS、Python、SQL）与文件图/模块图投影引擎，输出紧凑的 facts.json。",
+      "why": "先以低成本客观地形信号辅助定界，再在明确边界内执行确定性静态分析，解决大仓误过滤与跨模块同名包遮蔽问题。",
+      "owns": [
+        "沙盒安全的 runGit 封装与 Git 变更追踪",
+        "支持 git check-ignore 与遍历条数熔断的 census 普查",
+        "默认拦截外部插件的异步 plugin-loader（支持 override/augment 与 linkProject）",
+        "HTTP 路由模板归一化、Python 同模块优先解析与证据新鲜度/未纳管目录检测"
+      ],
+      "invariants": [
+        "所有非内置外部插件默认拒绝加载，仅在显式允许且非 preview 模式时放行",
+        "HTTP 模板占位符必须在调用 new URL() 之前归一化，且精确路径优先于模板匹配",
+        "exclude 仅支持路径前缀与安全 glob，严禁未校验原生 RegExp"
+      ]
+    },
+    "comp:scanner:root": {
+      "name": "扫描编排与事实投影",
+      "role": "component",
+      "moduleId": "scanner",
+      "inputs": [
+        {
+          "id": "in:b:edge:3",
+          "label": "bin → scanner",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:edge:7",
+          "label": "server → scanner",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:boundary",
+          "label": "scanner entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:extractors:import",
+          "label": "root → extractors",
+          "medium": "import"
+        },
+        {
+          "id": "out:b:edge:5",
+          "label": "scanner → core",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/scanner/census.mjs",
+        "src/scanner/git-status.mjs",
+        "src/scanner/index.mjs",
+        "src/scanner/plugin-loader.mjs",
+        "src/scanner/project.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:b:edge:3",
+          "output": "out:to:extractors:import"
+        },
+        {
+          "input": "in:b:edge:3",
+          "output": "out:b:edge:5"
+        },
+        {
+          "input": "in:b:edge:7",
+          "output": "out:to:extractors:import"
+        },
+        {
+          "input": "in:b:edge:7",
+          "output": "out:b:edge:5"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:to:extractors:import"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:5"
+        }
+      ],
+      "summary": "编排 census 地形普查、Git 状态检测、安全插件加载、跨文件路由挂载/ORM 关联、证据新鲜度检查与 facts.json 原子落盘。",
+      "why": "将仓库发现、插件治理与图投影解耦为清晰阶段，便于异步插件扩展。",
+      "owns": [
+        "async scanProject",
+        "censusProject",
+        "loadExtractorPlugins",
+        "projectScanGraph",
+        "computeEvidenceStatus"
+      ]
+    },
+    "comp:scanner:extractors": {
+      "name": "内置 Tier 0 语言提取器",
+      "role": "component",
+      "moduleId": "scanner",
+      "inputs": [
+        {
+          "id": "in:from:root:import",
+          "label": "root → extractors",
+          "medium": "import"
+        }
+      ],
+      "outputs": [],
+      "evidenceFiles": [
+        "src/scanner/extractors/python.mjs",
+        "src/scanner/extractors/sql.mjs",
+        "src/scanner/extractors/ts-js.mjs"
+      ],
+      "summary": "零依赖提取 TypeScript/JavaScript/Vue、Python 与 SQL 文件中的导入、路由、路由挂载、HTTP 调用、队列、ORM 模型与数据库操作事实。",
+      "why": "无需外部编译器即可开箱即用覆盖主流 Web/数据仓基础依赖事实。",
+      "owns": [
+        "extractJs",
+        "extractPython",
+        "extractSql",
+        "databaseSummary"
+      ]
+    },
+    "mod:server": {
+      "name": "实时排错工作台 Server",
+      "role": "process",
+      "moduleId": "server",
+      "inputs": [
+        {
+          "id": "in:edge:4",
+          "label": "bin → server",
+          "medium": "import"
+        },
+        {
+          "id": "in:boundary",
+          "label": "server entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:edge:6",
+          "label": "server → core",
+          "medium": "import"
+        },
+        {
+          "id": "out:edge:7",
+          "label": "server → scanner",
+          "medium": "import"
+        }
+      ],
+      "children": [
+        "comp:server:root"
+      ],
+      "links": [
+        {
+          "id": "b:in:edge:4",
+          "from": {
+            "node": "$self",
+            "port": "in:edge:4"
+          },
+          "to": {
+            "node": "comp:server:root",
+            "port": "in:b:edge:4"
+          },
+          "label": "bin → server",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:6",
+          "from": {
+            "node": "comp:server:root",
+            "port": "out:b:edge:6"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:6"
+          },
+          "label": "server → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:7",
+          "from": {
+            "node": "comp:server:root",
+            "port": "out:b:edge:7"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:7"
+          },
+          "label": "server → scanner",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:boundary",
+          "from": {
+            "node": "$self",
+            "port": "in:boundary"
+          },
+          "to": {
+            "node": "comp:server:root",
+            "port": "in:b:boundary"
+          },
+          "label": "server entry",
+          "medium": "contract",
+          "kind": "primary"
+        }
+      ],
+      "evidenceFiles": [
+        "src/server/index.mjs"
+      ],
+      "tier": 1,
+      "subtitle": "src/server/index.mjs",
+      "summary": "零依赖本地 HTTP/SSE 服务与扫描 Worker，提供公开架构模型、受白名单保护的源码/SQL 证据读取、防跨源扫描触发与实时文件监听推送。",
+      "why": "既作为交互浏览器的安全后端，又在模型校验失败或 JSON 损坏时保持页面可用并实时推送排错诊断。",
+      "owns": [
+        "/api/fractal 公开模型裁剪与缓存",
+        "/api/evidence 与 /api/sql-evidence 证据白名单安全代理",
+        "/events SSE 实时更新与 parse-error 广播",
+        "POST /api/scan Worker 异步重扫与 Host/Origin 安全边界"
+      ],
+      "invariants": [
+        "放行可解析但校验失败的模型（200 OK）供前端展示错误清单",
+        "JSON 损坏时保底旧快照并通过默认 SSE data 通道发送 parse-error，绝不使用 event: error",
+        "publicFractalModel 严禁向前端透传 fileGraph 或本机绝对路径"
+      ]
+    },
+    "comp:server:root": {
+      "name": "HTTP / SSE / Worker 服务内核",
+      "role": "component",
+      "moduleId": "server",
+      "inputs": [
+        {
+          "id": "in:b:edge:4",
+          "label": "bin → server",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:boundary",
+          "label": "server entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:b:edge:6",
+          "label": "server → core",
+          "medium": "import"
+        },
+        {
+          "id": "out:b:edge:7",
+          "label": "server → scanner",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/server/index.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:b:edge:4",
+          "output": "out:b:edge:6"
+        },
+        {
+          "input": "in:b:edge:4",
+          "output": "out:b:edge:7"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:6"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:7"
+        }
+      ],
+      "summary": "实现快照缓存、安全静态资源白名单、反代 HTTPS Origin 校验、SSE 背压保护及后台扫描 Worker 线程。",
+      "why": "单文件轻量服务避免阻塞主事件循环且严格收敛攻击面。",
+      "owns": [
+        "createFractalServer",
+        "publicFractalModel",
+        "snapshotCache",
+        "Worker 扫描调度"
+      ]
+    },
+    "mod:viewer": {
+      "name": "交互式分形浏览器",
+      "role": "process",
+      "moduleId": "viewer",
+      "inputs": [
+        {
+          "id": "in:boundary",
+          "label": "viewer entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:edge:8",
+          "label": "viewer → core",
+          "medium": "import"
+        }
+      ],
+      "children": [
+        "comp:viewer:app",
+        "comp:viewer:embed"
+      ],
+      "links": [
+        {
+          "id": "int:0",
+          "from": {
+            "node": "comp:viewer:app",
+            "port": "out:to:embed:import"
+          },
+          "to": {
+            "node": "comp:viewer:embed",
+            "port": "in:from:app:import"
+          },
+          "label": "app → embed",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:8:0",
+          "from": {
+            "node": "comp:viewer:app",
+            "port": "out:b:edge:8"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:8"
+          },
+          "label": "viewer → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:out:edge:8:1",
+          "from": {
+            "node": "comp:viewer:embed",
+            "port": "out:b:edge:8"
+          },
+          "to": {
+            "node": "$self",
+            "port": "out:edge:8"
+          },
+          "label": "viewer → core",
+          "medium": "import",
+          "kind": "primary"
+        },
+        {
+          "id": "b:in:boundary",
+          "from": {
+            "node": "$self",
+            "port": "in:boundary"
+          },
+          "to": {
+            "node": "comp:viewer:app",
+            "port": "in:b:boundary"
+          },
+          "label": "viewer entry",
+          "medium": "contract",
+          "kind": "primary"
+        }
+      ],
+      "evidenceFiles": [
+        "src/viewer/app.js",
+        "src/viewer/embed.js"
+      ],
+      "tier": 1,
+      "subtitle": "src/viewer/*",
+      "summary": "零构建原生浏览器 ESM 前端与宿主嵌入组件，提供分层架构图、IOAYN 端口剥洋葱、DSM 交互矩阵、概念防线投影、源码证据检视与失效模型降级排错。",
+      "why": "不依赖打包器即可同时作为独立工作台与任意 Web 宿主的嵌入式架构浏览组件，保持 100% 嵌入 API 向后兼容。",
+      "owns": [
+        "mountFractalViewer(container, options) 宿主嵌入入口与 Controller API",
+        "SVG 画布渲染、交互矩阵、检视面板与 Truth 排错抽屉",
+        "invalid_root 降级呈现与 SSE parse-error 实时恢复"
+      ],
+      "invariants": [
+        "保持 mountFractalViewer 与 Controller 全部公开 API 100% 向后兼容",
+        "不引入 Node 内置模块，仅通过浏览器原生 ESM 导入 core/layout.mjs"
+      ]
+    },
+    "comp:viewer:app": {
+      "name": "独立工作台引导入口",
+      "role": "component",
+      "moduleId": "viewer",
+      "inputs": [
+        {
+          "id": "in:b:boundary",
+          "label": "viewer entry",
+          "medium": "contract"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:embed:import",
+          "label": "app → embed",
+          "medium": "import"
+        },
+        {
+          "id": "out:b:edge:8",
+          "label": "viewer → core",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/viewer/app.js"
+      ],
+      "portMappings": [
+        {
+          "input": "in:b:boundary",
+          "output": "out:to:embed:import"
+        },
+        {
+          "input": "in:b:boundary",
+          "output": "out:b:edge:8"
+        }
+      ],
+      "summary": "挂载独立页面的 mountFractalViewer，同步 URL hash 导航与文档标题。",
+      "why": "将独立部署壳层与可复用嵌入组件解耦。",
+      "owns": [
+        "Hash 路由同步",
+        "独立页面挂载"
+      ]
+    },
+    "comp:viewer:embed": {
+      "name": "可嵌入分形浏览器内核",
+      "role": "component",
+      "moduleId": "viewer",
+      "inputs": [
+        {
+          "id": "in:from:app:import",
+          "label": "app → embed",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:b:edge:8",
+          "label": "viewer → core",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/viewer/embed.js"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:app:import",
+          "output": "out:b:edge:8"
+        }
+      ],
+      "summary": "承载画布渲染、交互缩放拖拽、IOAYN 剥洋葱、DSM 矩阵、检视与 Truth 排错面板、SSE 监听及全部 Controller 方法。",
+      "why": "提供实例隔离的浏览器交互体验与完整宿主集成能力。",
+      "owns": [
+        "mountFractalViewer",
+        "SVG/DSM 渲染",
+        "Truth 排错与证据预览"
+      ]
+    }
+  },
+  "concepts": [
+    {
+      "name": "端口守恒与角色解耦",
+      "summary": "所有容器边界端口必须与内部连线守恒，且基于角色谓词而非数字 level 统一支持 3 层与 4 层分形树。",
+      "pattern": "端口守恒|portMappings|isModuleContainer|level",
+      "id": "port-conservation"
+    },
+    {
+      "name": "防 RCE 与证据安全边界",
+      "summary": "外部插件默认拒绝加载（preview 强制禁用）、证据读取严格白名单与防穿越、前端严禁透传 fileGraph 或本机绝对路径。",
+      "pattern": "allow-plugins|preview|白名单|fileGraph|RegExp|路径穿越",
+      "id": "security-boundaries"
+    },
+    {
+      "name": "零运行时依赖与浏览器 ESM 隔离",
+      "summary": "核心引擎、扫描器、服务端与浏览器视图均保持零运行时依赖，layout.mjs 独立服务于浏览器端。",
+      "pattern": "零运行时依赖|原生 ESM|layout\\.mjs",
+      "id": "zero-dep-isolation"
+    }
+  ]
+}

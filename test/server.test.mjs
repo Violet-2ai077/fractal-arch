@@ -125,3 +125,68 @@ test('bound HTTP server serves a model and read-only preview when loopback liste
   assert.equal((await (await fetch(base + '/api/fractal')).json()).preview, true);
   assert.equal((await fetch(base + '/api/scan', { method: 'POST' })).status, 403);
 });
+
+test('server serves invalid models (port conservation & invalid_root), emits SSE data parse-error on corrupt JSON, and honors HTTPS proxy origin', async t => {
+  const { server, archDir } = await fixture(t, { allowedHosts: 'docs.test' });
+
+  // 1. Prime cache with valid model.
+  const goodRes = await request(server, '/api/fractal');
+  assert.equal(goodRes.status, 200);
+  const specFile = path.join(archDir, 'fractal.json');
+  const originalSpec = fs.readFileSync(specFile, 'utf8');
+
+  // 2. Break port conservation -> server MUST still return 200 with validation.ok === false and errors.
+  const brokenConservation = JSON.parse(originalSpec);
+  brokenConservation.nodes[brokenConservation.rootId].links = [];
+  fs.writeFileSync(specFile, JSON.stringify(brokenConservation));
+  const invalidRes = await request(server, '/api/fractal');
+  assert.equal(invalidRes.status, 200);
+  const invalidModel = JSON.parse(invalidRes.body);
+  assert.equal(invalidModel.validation.ok, false);
+  assert.ok(invalidModel.validation.errors.length > 0);
+
+  // 3. Break rootId -> server MUST still return 200 with invalid_root error.
+  const brokenRoot = JSON.parse(originalSpec);
+  brokenRoot.rootId = 'nonexistent-root';
+  fs.writeFileSync(specFile, JSON.stringify(brokenRoot));
+  const invalidRootRes = await request(server, '/api/fractal');
+  assert.equal(invalidRootRes.status, 200);
+  const invalidRootModel = JSON.parse(invalidRootRes.body);
+  assert.equal(invalidRootModel.validation.ok, false);
+  assert.ok(invalidRootModel.validation.errors.some(e => e.code === 'invalid_root'));
+
+  // 4. Corrupt JSON -> /api/fractal preserves last-good cache AND SSE broadcasts parse-error on default data: channel (never event: error).
+  const sse = await request(server, '/events');
+  fs.writeFileSync(specFile, '{ broken json');
+  const fallbackRes = await request(server, '/api/fractal');
+  assert.equal(fallbackRes.status, 200);
+  assert.equal(fallbackRes.body, invalidRootRes.body);
+  server._broadcastChanges(['fractal.json']);
+  const lastChunk = sse.chunks.at(-1);
+  assert.ok(lastChunk.startsWith('data: '), 'SSE parse-error must use default data channel');
+  assert.ok(!lastChunk.includes('event: error'), 'SSE must never use browser-reserved event: error');
+  const payload = JSON.parse(lastChunk.slice(6).trim());
+  assert.equal(payload.type, 'parse-error');
+  assert.ok(payload.message.length > 0);
+
+  // 5. Repair JSON -> SSE broadcasts update and /api/fractal recovers.
+  fs.writeFileSync(specFile, originalSpec);
+  server._broadcastChanges(['fractal.json']);
+  const recoveredPayload = JSON.parse(sse.chunks.at(-1).slice(6).trim());
+  assert.equal(recoveredPayload.type, 'update');
+  const recoveredRes = await request(server, '/api/fractal');
+  assert.equal(JSON.parse(recoveredRes.body).validation.ok, true);
+  sse.destroy();
+
+  // 6. Reverse-proxy HTTPS origin check allows https://docs.test and rejects cross-origin.
+  const httpsScan = await request(server, '/api/scan', {
+    method: 'POST',
+    headers: { host: 'docs.test', origin: 'https://docs.test', 'x-forwarded-proto': 'https' },
+  });
+  assert.equal(httpsScan.status, 200);
+  const evilScan = await request(server, '/api/scan', {
+    method: 'POST',
+    headers: { host: 'docs.test', origin: 'https://evil.test', 'x-forwarded-proto': 'https' },
+  });
+  assert.equal(evilScan.status, 403);
+});

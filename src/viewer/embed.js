@@ -252,16 +252,23 @@ function select(type, data, ownerNodeId = '$self', side = 'in') {
   renderInspector();
 }
 function renderHeader() {
-  const chain = [];
-  for (let n = node(); n; n = state.model.nodes[n.parentId]) chain.unshift(n);
+  const cur = node();
+  const rootNode = state.model.nodes[state.model.rootId];
   $('crumbs').replaceChildren();
-  $('back-level').hidden = !node().parentId;
-  $('brand-name').textContent = state.model.nodes[state.model.rootId].name;
-  chain.forEach((n, i) => {
-    if (i) $('crumbs').append(el('span', '›'));
-    $('crumbs').append(button(`L${n.level} ${n.name}`, () => navigate(n.id)));
-  });
-  $('truth').textContent = `端口守恒 ${state.model.validation.ok ? '✓' : '✕'} · ${state.model.validation.warnings.length} 项真相提示 · ${(state.model.diff?.dirtyModules?.length ?? 0)} 变更`;
+  $('back-level').hidden = !cur?.parentId;
+  $('brand-name').textContent = rootNode?.name || state.model.rootId || '无效模型';
+  if (cur) {
+    const chain = [];
+    for (let n = cur; n; n = state.model.nodes[n.parentId]) chain.unshift(n);
+    chain.forEach((n, i) => {
+      if (i) $('crumbs').append(el('span', '›'));
+      $('crumbs').append(button(`L${n.level} ${n.name}`, () => navigate(n.id)));
+    });
+  }
+  const errCount = state.model.validation.errors?.length || 0;
+  $('truth').textContent = state.model.validation.ok
+    ? `端口守恒 ✓ · ${state.model.validation.warnings.length} 项真相提示 · ${(state.model.diff?.dirtyModules?.length ?? 0)} 变更`
+    : `端口守恒 ✕ (${errCount} 错误) · ${state.model.validation.warnings.length} 提示`;
   $('scan').disabled = state.model.preview;
   $('scan').title = state.model.preview ? '预览模式仅支持只读浏览' : '';
   const conceptSelect = $('concept');
@@ -277,7 +284,7 @@ function renderHeader() {
   $('flows').replaceChildren();
   const all = button('全景结构', () => setFlow(null), state.flow ? '' : 'active');
   $('flows').append(all);
-  for (const f of node().flows) $('flows').append(button(f.name, () => setFlow(f.id), state.flow === f.id ? 'active' : ''));
+  for (const f of cur?.flows || []) $('flows').append(button(f.name, () => setFlow(f.id), state.flow === f.id ? 'active' : ''));
 }
 function wrapText(text, maxUnits = 22) {
   const tokens = text.match(/[A-Za-z0-9_./-]+|\s+|[^\s]/gu) || [];
@@ -812,7 +819,12 @@ function renderInspector() {
   $('inspect-tab').classList.toggle('active', state.tab === 'inspect');
   $('truth-tab').classList.toggle('active', state.tab === 'truth');
   if (state.tab === 'truth') {
-    const c = state.model.nodes[state.model.rootId].cognition;
+    const c = state.model.nodes[state.model.rootId]?.cognition || {
+      factLinkCount: state.model.validation?.epistemicSummary?.FACT || 0,
+      inferenceLinkCount: state.model.validation?.epistemicSummary?.INFERENCE || 0,
+      debtLinkCount: state.model.validation?.epistemicSummary?.DEBT || 0,
+      conflictLinkCount: state.model.validation?.epistemicSummary?.CONFLICT || 0,
+    };
     const breakdown = el('div', undefined, 'epistemic-breakdown');
     for (const [kind, count] of [['FACT', c.factLinkCount], ['INFERENCE', c.inferenceLinkCount], ['DEBT', c.debtLinkCount], ['CONFLICT', c.conflictLinkCount]]) breakdown.append(el('span', `${kind} ${count}`, `epistemic-pill ${kind.toLowerCase()}`));
     root.append(breakdown);
@@ -833,13 +845,23 @@ function renderInspector() {
       section(root, code);
       for (const warning of otherWarnings.filter(w => w.code === code)) root.append(truthItem(warning));
     }
-    section(root, '当前工作区变更自述');
-    const delta = state.model.delta;
-    root.append(el('p', delta?.summary || '暂无变更自述'));
-    for (const c of delta?.contract_changes || []) root.append(el('p', `${c.module}：${c.change}`));
-    for (const c of delta?.uncertain_decisions || []) root.append(el('p', `待确认：${c}`));
+    section(root, '扫描变更摘要 (facts.diff)');
+    const diff = state.model.diff || {};
+    root.append(el('p', `状态：${diff.status || 'clean'} · 变更模块：${(diff.dirtyModules || []).length} · 新增边：${(diff.addedEdges || []).length} · 移除边：${(diff.removedEdges || []).length}`));
+    if (diff.addedNodes?.length) root.append(el('p', `新增模块：${diff.addedNodes.join(', ')}`));
+    if (diff.removedNodes?.length) root.append(el('p', `移除模块：${diff.removedNodes.join(', ')}`));
+    if (diff.addedEdges?.length) root.append(el('p', `新增依赖：${diff.addedEdges.join(', ')}`));
+    if (diff.removedEdges?.length) root.append(el('p', `移除依赖：${diff.removedEdges.join(', ')}`));
+    section(root, '未纳管源码目录');
+    const unmapped = state.model.unmappedTerritories || [];
+    if (!unmapped.length) root.append(el('p', '✓ 无未纳管源码目录'));
+    for (const item of unmapped) {
+      root.append(truthItem({ code: 'unmapped_territory', path: item.path, trackedSourceFiles: item.trackedSourceFiles }));
+    }
     section(root, '受影响模块');
-    for (const n of Object.values(state.model.nodes).filter(n => n.status?.dirty && n.level >= 2)) root.append(button(`L${n.level} · ${n.name} · ${n.status.state}`, () => { if (n.children.length) navigate(n.id); else { navigate(n.parentId); select('node', n); } }, 'item'));
+    for (const n of Object.values(state.model.nodes).filter(n => n.status?.dirty && n.moduleId && n.role !== 'station' && n.role !== 'component')) {
+      root.append(button(`L${n.level} · ${n.name} · ${n.status.state}`, () => { if (n.children.length) navigate(n.id); else { navigate(n.parentId); select('node', n); } }, 'item'));
+    }
     return;
   }
   if (state.concept) {
@@ -1078,9 +1100,26 @@ function applyViewMode() {
   $('view-diagram').classList.toggle('active', !matrix);
   $('view-matrix').classList.toggle('active', matrix);
 }
+function renderParseError(message) {
+  let banner = root.querySelector('.parse-error-banner');
+  if (!message) { banner?.remove(); return; }
+  if (!banner) { banner = el('div', undefined, 'overlay-banner parse-error-banner'); $('viewport').append(banner); }
+  banner.replaceChildren(el('strong', 'JSON 解析错误'), el('span', message), button('×', () => banner.remove(), 'overlay-dismiss'));
+}
 function render(doFit = false) {
   renderOverlay();
   renderHeader();
+  if (!node()) {
+    $('scene').replaceChildren();
+    $('matrix-view').hidden = true;
+    $('canvas').style.display = 'none';
+    state.tab = 'truth';
+    $('drawer').classList.remove('hidden');
+    renderParseError(`模型根节点 "${state.model.rootId}" 缺失或无效（invalid_root），请查看右侧「真相与变更」排错。`);
+    renderInspector();
+    return;
+  }
+  renderParseError(null);
   renderCanvas();
   renderInspector();
   renderStory();
@@ -1097,9 +1136,30 @@ async function refresh() {
 }
 function setModel(model) {
   if (destroyed) return;
-  if (!model?.nodes?.[model.rootId]) throw new TypeError('Invalid FractalModel root');
-  state.model = { ...model, concepts: model.concepts || [], validation: model.validation || { ok: true, errors: [], warnings: [] }, nodes: Object.fromEntries(Object.entries(model.nodes).map(([id, n]) => [id, { ...n, flows: n.flows || [], cognition: n.cognition || { factLinkCount: 0, inferenceLinkCount: 0, debtLinkCount: 0, conflictLinkCount: 0, gapCount: 0 } }])) };
+  if (!model || typeof model !== 'object') throw new TypeError('Invalid FractalModel');
+  const rawNodes = model.nodes || {};
+  state.model = {
+    ...model,
+    concepts: model.concepts || [],
+    validation: model.validation || { ok: true, errors: [], warnings: [] },
+    nodes: Object.fromEntries(Object.entries(rawNodes).map(([id, n]) => [id, {
+      ...n,
+      flows: n.flows || [],
+      cognition: n.cognition || { factLinkCount: 0, inferenceLinkCount: 0, debtLinkCount: 0, conflictLinkCount: 0, gapCount: 0 },
+    }])),
+  };
   options.onModelChange?.(state.model);
+  if (!state.model.nodes[state.model.rootId]) {
+    state.id = null;
+    state.selected = null;
+    state.hover = null;
+    state.flow = null;
+    state.peel = null;
+    state.tab = 'truth';
+    drag = null; if (dragFrame) { cancelAnimationFrame(dragFrame); dragFrame = null; }
+    render(false);
+    return;
+  }
   if (!state.model.nodes[state.id]) state.id = state.model.rootId;
   if (state.concept && !concept()) state.concept = null;
   if (state.flow && !flow()) { state.flow = null; stopPlayback(); }
@@ -1489,7 +1549,16 @@ if (options.model) setModel(options.model);
 else refresh().catch(e => { if (!destroyed) $('inspector').textContent = e.message; });
 if ((options.enableSse ?? !embedded) && typeof EventSource !== 'undefined') {
   events = new EventSource(apiBase + '/events');
-  events.onmessage = () => refresh().catch(error => { if (!destroyed) $('inspector').textContent = error.message; });
+  events.onmessage = ev => {
+    let payload = null;
+    try { payload = JSON.parse(ev.data); } catch {}
+    if (payload?.type === 'parse-error') {
+      if (!destroyed) renderParseError(payload.message || '配置文件解析错误，已保留上一个有效快照');
+      return;
+    }
+    if (!destroyed) renderParseError(null);
+    refresh().catch(error => { if (!destroyed) renderParseError(error.message); });
+  };
 }
 return controller;
 }
