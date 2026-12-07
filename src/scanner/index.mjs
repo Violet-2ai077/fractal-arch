@@ -110,6 +110,10 @@ export function discoverProject(projectRoot = '.', options = {}) {
         addExclude(dir.path, '测试目录');
         continue;
       }
+      if ((lower === 'examples' || lower === 'example') && hasSourceFiles(dir)) {
+        addExclude(dir.path, '示例目录');
+        continue;
+      }
       activeDepth1.push(dir);
     }
 
