@@ -16,7 +16,7 @@ export function extractJs(file, source) {
     text = chunks.join('');
   }
   const lineAt = lineLocator(text);
-  const db = [], imports = [], routes = [], calls = [], listeners = [], exports = [], queues = [];
+  const db = [], imports = [], routes = [], calls = [], listeners = [], exports = [], queues = [], routerMounts = [];
   const code = text.replace(literalsAndComments, (token, offset) => {
     if (token.startsWith('/')) return blank(token);
     if (sqlStart.test(token)) db.push(...extractSql(token.slice(1, -1), lineAt(offset)));
@@ -29,13 +29,35 @@ export function extractJs(file, source) {
     }
   };
   matches(/\b(?:import|export)\s+(?:(type)\s+)?(?:([\w\s,*{}$]+?)\s+from\s*)?["']([^"'\n]+)["']|\b(?:import|require)\s*\(\s*["']([^"'\n]+)["']\s*\)/g, (m, line) => {
-    const named = /^\{([^}]*)\}$/.exec(m[2]?.trim());
+    const clause = m[2]?.trim() ?? '';
+    const named = /^\{([^}]*)\}$/.exec(clause);
     const inlineTypes = named && named[1].split(',').filter(item => item.trim()).every(item => /^type\s/.test(item.trim()));
-    imports.push({ specifier: m[3] ?? m[4], typeOnly: Boolean(m[1] || inlineTypes), line });
+    const bindings = [];
+    if (clause) {
+      const defMatch = /^([A-Za-z_$][\w$]*)(?:\s*,)?/.exec(clause);
+      if (defMatch && defMatch[1] !== 'type') bindings.push({ name: 'default', alias: defMatch[1] });
+      const braceMatch = /\{([^}]*)\}/.exec(clause);
+      if (braceMatch) {
+        for (const item of braceMatch[1].split(',')) {
+          const clean = item.trim().replace(/^type\s+/, '');
+          const pair = /^([A-Za-z_$][\w$]*)(?:\s+as\s+([A-Za-z_$][\w$]*))?$/.exec(clean);
+          if (pair) bindings.push({ name: pair[1], alias: pair[2] ?? pair[1] });
+        }
+      }
+    }
+    imports.push({
+      specifier: m[3] ?? m[4],
+      typeOnly: Boolean(m[1] || inlineTypes),
+      line,
+      ...(bindings.length && { bindings }),
+    });
   });
   const routers = new Set(['app', 'server', 'fastify', 'router', 'express', 'instance']);
   matches(/\b(\w+)\s*=\s*(?:express(?:\.Router)?|Router|[Ff]astify)\s*\(/g, m => routers.add(m[1]));
   matches(/\b(\w+)\s*:\s*(?:FastifyInstance|Express|express\.Express|Router)\b/g, m => routers.add(m[1]));
+  matches(/\b(\w+)\s*\.\s*use\s*\(\s*["'`](\/[^"'`\n]*)["'`]\s*,\s*([A-Za-z_$][\w$]*)\b/g, (m, line) => {
+    if (routers.has(m[1])) routerMounts.push({ prefix: m[2], symbol: m[3], line });
+  });
   matches(/\.route\s*\(\s*["']([^"']+)["']\s*\)\s*\.\s*(get|post|put|patch|delete|all)\s*\(/gi,
     (m, line) => routes.push({ method: m[2].toUpperCase(), path: m[1], line }));
   matches(/\b(\w+)\s*\.\s*(get|post|put|patch|delete|head|options|all)\s*\(\s*["'`]([^"'`\n]+)["'`]/gi, (m, line) => {
@@ -60,5 +82,5 @@ export function extractJs(file, source) {
     (m, line) => queues.push({ name: m[2], sends: m[1] === 'publish', line }));
   matches(/\bexport\s+(?:default\s+)?(?:async\s+)?(?:function|class|const|let|interface|type|enum)\s+(\w+)/g,
     (m, line) => exports.push({ name: m[1], file, line }));
-  return { imports, routes, calls, listeners, queues, db, exports };
+  return { imports, routes, calls, listeners, queues, db, exports, routerMounts };
 }

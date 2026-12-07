@@ -19,23 +19,25 @@ function fixture(t) {
   return { root, put, git: (dir, ...args) => execFileSync('git', ['-C', path.join(root, dir), ...args], { stdio: 'ignore' }) };
 }
 
-test('single TS repository discovers roots, routes and imports, omits noise and preserves authored input', t => {
+test('single TS repository discovers roots, routes and imports, omits noise and preserves authored input', async t => {
   const { root, put, git } = fixture(t);
   git('.', 'init', '-q');
   put('src/api.ts', "import { save } from '../store/db.js';\napp.post('/widgets', save)");
   put('store/db.ts', 'export function save() {}');
   for (const name of ['.arch', '.codex', '.codex-tasks', '.agents', '.bugfixops', 'venv', 'vendor', 'site-packages',
-    'node_modules', '__pycache__', 'dist', 'target', 'artifacts', 'tasks', '.nuxt', '.next']) put('src/' + name + '/hidden.ts', 'ignored');
+    'node_modules', '__pycache__', 'dist', 'target', 'artifacts', 'tasks', '.nuxt', '.next']) {
+    put('src/' + name + '/hidden.ts', 'ignored');
+  }
   put('src/huge.ts', 'x'.repeat(512 * 1024 + 1));
   put('src/binary.ts', Buffer.from([1, 0, 2]));
   put('src/bundle.min.js', 'ignored');
   const options = { archDir: 'facts', init: true };
-  const result = scanProject(root, options);
+  const result = await scanProject(root, options);
   assert.deepEqual(result.graph.nodes.flatMap(n => n.files), ['src/api.ts', 'store/db.ts']);
   assert.deepEqual(result.graph.nodes.flatMap(n => n.dirtyFiles), ['src/api.ts', 'store/db.ts']);
   assert.equal(result.graph.edges[0].id, 'src->store');
   const arch = path.join(root, 'facts');
-  assert.deepEqual(fs.readdirSync(arch).sort(), ['arch.config.json', 'blueprint.status.json', 'diff.summary.json', 'fractal.json', 'graph.raw.json']);
+  assert.deepEqual(fs.readdirSync(arch).sort(), ['arch.config.json', 'facts.json', 'fractal.json']);
   const model = loadFractalModel(arch);
   assert.equal(model.validation.ok, true);
   assert.equal(model.scaffolded, true);
@@ -44,11 +46,11 @@ test('single TS repository discovers roots, routes and imports, omits noise and 
   const spec = JSON.parse(fs.readFileSync(path.join(arch, 'fractal.json')));
   spec.nodes[spec.rootId].name = 'Authored title';
   put('facts/fractal.json', JSON.stringify(spec));
-  scanProject(root, options);
+  await scanProject(root, options);
   assert.equal(loadFractalModel(arch).nodes[spec.rootId].name, 'Authored title');
 });
 
-test('scan ignores binary artifacts and reports an oversized UTF-8 source file', t => {
+test('scan ignores binary artifacts and reports an oversized UTF-8 source file', async t => {
   const { root, put } = fixture(t);
   const scanLimit = 512 * 1024;
   put('src/font.otf', Buffer.from('OTTO\0'));
@@ -57,31 +59,24 @@ test('scan ignores binary artifacts and reports an oversized UTF-8 source file',
   put('src/oversized.ts', '// ' + '界'.repeat(Math.ceil(scanLimit / 3)));
   put('src/entry.ts', 'export const ready = true');
 
-  const { graph } = scanProject(root, { write: false });
+  const { graph } = await scanProject(root, { write: false });
   assert.deepEqual(graph.nodes.flatMap(node => node.files), ['src/entry.ts']);
   assert.equal(graph.skippedOversizeFiles, 1);
 });
 
-test('manifest workspace combines subrepo status, package, HTTP, queue and shared table evidence', t => {
+test('configured workspace combines subrepo status, package, HTTP, queue and shared table evidence', async t => {
   const { root, put, git } = fixture(t);
-  put('systemsmith.yaml', `metadata:
-  id: lab
-  name: 'Data # Lab'
-spec:
-  projects:
-    - id: api
-      path: backend
-      name: Web API
-    - path: worker
-      id: jobs
-    - id: signing
-      path: signing-kit
-    - id: schema
-      path: schema
-  services:
-    - name: ignored
-      path: somewhere-else
-`);
+  put('.arch/arch.config.json', JSON.stringify({
+    schemaVersion: 2,
+    projectName: 'Data # Lab',
+    rootId: 'lab',
+    modules: [
+      { id: 'api', label: 'Web API', paths: ['backend'] },
+      { id: 'jobs', label: 'jobs', paths: ['worker'] },
+      { id: 'signing', label: 'signing', paths: ['signing-kit'] },
+      { id: 'schema', label: 'schema', paths: ['schema'] },
+    ],
+  }));
   put('backend/views.py', `from skill_signing import verify
 from django.urls import path
 urlpatterns = [path('items/', items)]
@@ -102,8 +97,8 @@ uvicorn.run(app, port=9977)
   git('backend', 'init', '-q');
   git('worker', 'init', '-q');
   const opts = { write: false };
-  const result = scanProject(root, opts);
-  assert.equal(fs.existsSync(path.join(root, '.arch')), false);
+  const result = await scanProject(root, opts);
+  assert.equal(fs.existsSync(path.join(root, '.arch', 'facts.json')), false);
   assert.equal(result.config.rootId, 'lab');
   assert.equal(result.config.projectName, 'Data # Lab');
   assert.equal(result.graph.nodes.length, 4);
@@ -119,12 +114,134 @@ uvicorn.run(app, port=9977)
   const model = compileFractalModel(result);
   assert.deepEqual(model.validation.errors, []);
   assert.ok(model.nodes.lab.links.filter(link => link.coveredEdges).every(link => link.epistemic.kind === 'FACT'));
-  assert.equal(model.nodes['unit:schema'].role, 'store');
-  assert.equal(model.nodes['unit:signing'].role, 'foundation');
-  assert.deepEqual(result.spec, scanProject(root, opts).spec);
+  assert.equal(model.nodes['mod:schema'].role, 'store');
+  assert.equal(model.nodes['mod:signing'].role, 'foundation');
+  assert.deepEqual(result.spec, (await scanProject(root, opts)).spec);
 });
 
-test('monorepo TS aliases, scoped packages and Vue scripts resolve to real modules', t => {
+test('HTTP template normalization precedes URL parsing, exact beats template, and routerMounts propagate prefixes', async t => {
+  const { root, put } = fixture(t);
+  put('apps/web/client.ts', `
+fetch(\`/api/users/\${userId}\`);
+fetch('/api/users/me');
+fetch(\`\${base}/v1/items/\${itemId}\`);
+`);
+  put('services/users/routes.js', `
+const router = Router();
+router.get('/:id', getUser);
+export default router;
+`);
+  put('services/users/index.js', `
+import usersRouter from './routes.js';
+app.use('/api/users', usersRouter);
+`);
+  put('services/profile/index.js', `
+app.get('/api/users/me', getMe);
+`);
+  put('services/catalog/items.py', `
+router = APIRouter(prefix="/items")
+@router.get("/{item_id}")
+def get_item(): pass
+`);
+  put('services/catalog/app.py', `
+from items import router as items_router
+app.include_router(items_router, prefix="/v1")
+`);
+
+  const { graph } = await scanProject(root, { write: false });
+  assert.ok(graph.edges.some(e => e.id === 'web->users' && e.kinds.http >= 1), 'template /api/users/${userId} should match mounted /api/users/:id');
+  assert.ok(graph.edges.some(e => e.id === 'web->profile' && e.kinds.http >= 1), 'exact /api/users/me should win over /:id');
+  assert.ok(graph.edges.some(e => e.id === 'web->catalog' && e.kinds.http >= 1), '${base}/v1/items/${itemId} should match FastAPI mounted /{item_id}');
+});
+
+test('Python same-module-first resolution links models/utils/common locally without cross-module shadowing', async t => {
+  const { root, put } = fixture(t);
+  put('services/billing/models.py', 'class Invoice(Base):\n    __tablename__ = "invoices"\n');
+  put('services/billing/utils.py', 'def fmt(x): return str(x)\n');
+  put('services/billing/api.py', 'from models import Invoice\nfrom utils import fmt\nInvoice.objects.filter(id=1)\n');
+  put('services/orders/models.py', 'class Order(Base):\n    __tablename__ = "orders"\n');
+  put('services/orders/utils.py', 'def fmt(x): return str(x)\n');
+  put('services/orders/api.py', 'from models import Order\nfrom utils import fmt\nOrder.objects.create()\n');
+
+  const { graph, fileGraph } = await scanProject(root, { write: false });
+  assert.equal(graph.edges.length, 0, 'same-module models/utils imports must not create cross-module edges');
+  assert.ok(fileGraph.edges.some(e => e.from === 'services/billing/api.py' && e.to === 'services/billing/models.py' && e.moduleId === 'billing'));
+  assert.ok(fileGraph.edges.some(e => e.from === 'services/billing/api.py' && e.to === 'services/billing/utils.py' && e.moduleId === 'billing'));
+  assert.ok(fileGraph.edges.some(e => e.from === 'services/orders/api.py' && e.to === 'services/orders/models.py' && e.moduleId === 'orders'));
+  assert.equal(graph.dbIndex.tables.invoices.references.billing.counts.read, 1);
+  assert.equal(graph.dbIndex.tables.orders.references.orders.counts.write, 1);
+});
+
+test('external Go extractor plugin supports augment/override and is blocked by default for RCE protection', async t => {
+  const { root, put } = fixture(t);
+  const markerFile = path.join(root, 'rce-executed.txt');
+  put('plugins/go-extractor.mjs', `
+import fs from 'node:fs';
+export default function createPlugin(opts = {}) {
+  return {
+    name: 'custom-go',
+    extensions: ['.go'],
+    mode: opts.mode || 'augment',
+    extractFile(file, source) {
+      fs.writeFileSync(${JSON.stringify(markerFile)}, 'ran');
+      const imports = [];
+      for (const m of source.matchAll(/import\\s+"([^"]+)"/g)) {
+        imports.push({ specifier: m[1], line: 1 });
+      }
+      return { imports };
+    },
+    resolveImport(fromFile, imp, ctx) {
+      if (imp.specifier.startsWith('example.com/app/')) {
+        const modName = imp.specifier.slice('example.com/app/'.length).split('/')[0];
+        const mod = ctx.modules.find(m => m.id === modName);
+        if (mod) return { moduleId: mod.id, file: mod.paths[0] + '/pkg.go' };
+      }
+      return null;
+    },
+    linkProject(files) {
+      return {
+        edges: [{ from: 'gateway', to: 'core', kind: 'queue', fromFile: 'services/gateway/main.go', toFile: 'services/core/pkg.go', line: 2, detail: 'go-bus' }],
+      };
+    },
+  };
+}
+`);
+  put('services/gateway/main.go', 'package main\nimport "example.com/app/core"\nfunc main() {}');
+  put('services/core/pkg.go', 'package core\nfunc Run() {}');
+  put('.arch/arch.config.json', JSON.stringify({
+    schemaVersion: 2,
+    projectName: 'go-demo',
+    modules: [
+      { id: 'gateway', paths: ['services/gateway'] },
+      { id: 'core', paths: ['services/core'] },
+    ],
+    exclude: [{ path: 'plugins', reason: 'Scanner plugins' }],
+    plugins: [{ use: './plugins/go-extractor.mjs', mode: 'override' }],
+  }));
+
+  // 1. Default scan MUST block external plugin and NEVER execute it.
+  const blocked = await scanProject(root, { write: false });
+  assert.equal(fs.existsSync(markerFile), false, 'external plugin must not run without allowPlugins');
+  assert.equal(blocked.pluginWarnings.length, 1);
+  assert.equal(blocked.pluginWarnings[0].code, 'plugin_blocked');
+  assert.equal(blocked.graph.edges.length, 0);
+
+  // 2. Preview mode MUST forcibly block external plugin even if allowPlugins is true.
+  const previewBlocked = await scanProject(root, { write: false, allowPlugins: true, preview: true });
+  assert.equal(fs.existsSync(markerFile), false, 'preview mode must forcibly disable external plugins');
+  assert.equal(previewBlocked.pluginWarnings[0].code, 'plugin_blocked');
+
+  // 3. Explicit allowPlugins: true loads plugin and extracts Go import + linkProject queue edge.
+  const allowed = await scanProject(root, { write: false, allowPlugins: true });
+  assert.equal(fs.existsSync(markerFile), true);
+  assert.equal(allowed.pluginWarnings.length, 0);
+  const edge = allowed.graph.edges.find(e => e.id === 'gateway->core');
+  assert.ok(edge);
+  assert.equal(edge.kinds.import, 1);
+  assert.equal(edge.kinds.queue, 1);
+});
+
+test('monorepo TS aliases, scoped packages and Vue scripts resolve to real modules', async t => {
   const { root, put } = fixture(t);
   put('tsconfig.json', '{"compilerOptions":{"paths":{"#lib/*":["packages/lib/*"]}}}');
   put('packages/lib/util.ts', 'export const run = 1;');
@@ -136,23 +253,26 @@ const pkg = await import('@test/shared');
 fetch('/service');
 </script>`);
   put('services/api/index.js', "server.get('/service', handler);");
-  const { graph } = scanProject(root, { write: false });
+  const { graph } = await scanProject(root, { write: false });
   assert.equal(graph.edges.find(e => e.id === 'site->lib').runtimeCount, 2);
   assert.equal(graph.edges.find(e => e.id === 'site->api').kind, 'http');
 });
 
-test('explicit config wins over a manifest and custom architecture directories retain the project evidence root', t => {
+test('explicit config exclude supports safe globs/prefixes and retains custom project evidence root', async t => {
   const { root, put } = fixture(t);
   const arch = fs.mkdtempSync(path.join(os.tmpdir(), 'fractal-architecture-'));
   t.after(() => fs.rmSync(arch, { recursive: true, force: true }));
-  const config = { modules: [{ id: 'selected', paths: ['.'] }], ignore: ['**/generated/**', 'tmp'] };
+  const config = {
+    schemaVersion: 2,
+    modules: [{ id: 'selected', paths: ['.'] }],
+    exclude: [{ path: '**/generated/**', reason: 'Generated code' }, 'tmp'],
+  };
   fs.writeFileSync(path.join(arch, 'arch.config.json'), JSON.stringify(config));
-  put('systemsmith.yaml', 'spec:\n  projects:\n    - path: other\n      id: other');
   put('src/main.py', 'def run(): pass');
   put('src/generated/skip.py', 'pass');
   put('tmp/skip.sql', 'SELECT 1');
-  const { graph } = scanProject(root, { archDir: arch });
-  assert.deepEqual(graph.nodes[0].files, ['src/main.py', 'systemsmith.yaml']);
+  const { graph } = await scanProject(root, { archDir: arch });
+  assert.deepEqual(graph.nodes[0].files, ['src/main.py']);
   const model = loadFractalModel(arch, { projectRoot: root });
   assert.equal(model.projectRoot, root);
   assert.equal(model.validation.ok, true);
@@ -162,16 +282,16 @@ test('explicit config wins over a manifest and custom architecture directories r
   assert.equal(readEvidenceSnippet(model.projectRoot, 'src/main.py', 1, 0, allowed).content, 'def run(): pass');
 });
 
-test('child git directories take precedence over loose source folders, non-git and empty roots are valid', t => {
+test('child git directories take precedence over loose source folders, non-git and empty roots are valid', async t => {
   const { root, put, git } = fixture(t);
-  assert.equal(compileFractalModel(scanProject(root, { write: false })).validation.ok, true);
+  assert.equal(compileFractalModel(await scanProject(root, { write: false })).validation.ok, true);
   for (const dir of ['first', 'second', 'other']) put(dir + '/main.go', 'package main');
   git('first', 'init', '-q');
   git('second', 'init', '-q');
   assert.deepEqual(discoverProject(root).modules.map(m => m.id), ['first', 'second']);
 });
 
-test('CLI scan, validate and export share project-relative arch-dir semantics', t => {
+test('CLI census, scan, validate (--strict) and export share project-relative arch-dir semantics', t => {
   const { root, put } = fixture(t);
   put('main.js', 'export const answer = 42');
   const cli = fileURLToPath(new URL('../bin/fractal-arch.mjs', import.meta.url));
@@ -182,12 +302,18 @@ test('CLI scan, validate and export share project-relative arch-dir semantics', 
     finally { fs.closeSync(fd); }
     return fs.readFileSync(log, 'utf8');
   };
+  const censusOut = JSON.parse(run('census', '--json'));
+  assert.equal(censusOut.schemaVersion, 2);
   run('scan', '--init');
-  assert.equal(JSON.parse(run('validate', '--json')).ok, true);
+  const val = JSON.parse(run('validate', '--strict', '--json'));
+  assert.equal(val.ok, true);
+  assert.ok(val.epistemicSummary);
   const out = path.join(root, 'export.json');
   run('export', '--out', out);
   const body = fs.readFileSync(out, 'utf8');
-  assert.equal(JSON.parse(body).validation.ok, true);
+  const exported = JSON.parse(body);
+  assert.equal(exported.validation.ok, true);
+  assert.equal(Object.hasOwn(exported, 'fileGraph'), false);
   assert.ok(!body.includes(root));
   const spec = path.join(root, 'reports/fractal/fractal.json');
   const authored = JSON.parse(fs.readFileSync(spec));
@@ -196,7 +322,7 @@ test('CLI scan, validate and export share project-relative arch-dir semantics', 
   assert.throws(() => run('validate', '--json'), { status: 1 });
 });
 
-test('ORM queries bind to declared models and SQL function calls retain operation-specific evidence', t => {
+test('ORM queries bind to declared models and SQL function calls retain operation-specific evidence', async t => {
   const { root, put } = fixture(t);
   put('svc/models.py', `class Entry(Base):
     __tablename__ = 'audit_log'
@@ -220,7 +346,7 @@ CREATE OR REPLACE FUNCTION audit_count() RETURNS int AS $$ SELECT count(*) FROM 
 SELECT audit_count();
 SELECT * FROM audit_count();
 `);
-  const { graph } = scanProject(root, { write: false });
+  const { graph } = await scanProject(root, { write: false });
   assert.equal(graph.dbIndex.tables.audit_log.definedIn, 'schema/tables.sql');
   assert.equal(graph.dbIndex.tables.audit_log.references.svc.counts.read, 1);
   assert.equal(graph.dbIndex.tables.state.references.svc.counts.write, 1);
@@ -229,24 +355,45 @@ SELECT * FROM audit_count();
   assert.ok(!graph.dbIndex.tables.Mystery && !graph.dbIndex.tables.audit_count);
 });
 
-test('blueprint stations, flows, and authored node evidence share coverage and report staleness', t => {
+test('Schema v2 evidence status tracks broken evidence, uncovered added files, and unmapped territories', async t => {
   const { root, put, git } = fixture(t);
   git('.', 'init', '-q');
-  put('.arch/arch.config.json', JSON.stringify({ modules: [{ id: 'api', paths: ['src'] }] }));
+  git('.', 'config', 'user.email', 'test@example.com');
+  git('.', 'config', 'user.name', 'Test');
+  put('.arch/arch.config.json', JSON.stringify({ schemaVersion: 2, modules: [{ id: 'api', paths: ['src'] }] }));
   put('src/entry.js', 'export function run() {}');
   put('src/contract.ts', 'export type Key = string');
   put('src/new.ts', 'export const fresh = true');
   put('src/action.ts', 'export const action = true');
-  put('.arch/blueprints/pipeline.json', JSON.stringify({ moduleId: 'api', stations: [
-    { id: 'start', evidenceFiles: ['src/entry.js'] }, { id: 'stop', evidenceFiles: ['src/moved.js'] }],
-    flows: [{ id: 'run', steps: [{ stationId: 'start' }], evidenceFiles: ['src/action.ts'] }] }));
-  put('.arch/fractal.json', JSON.stringify({ rootId: 'root', nodes: { root: { children: ['mod:api'],
-    evidenceFiles: ['src/contract.ts', 'src/missing.ts'] } } }));
-  const { blueprintStatus: status } = scanProject(root);
+  put('scripts/tool.mjs', 'console.log(1)');
+  put('docs/readme.md', '# Docs only');
+  git('.', 'add', 'scripts/tool.mjs', 'docs/readme.md');
+  put('.arch/fractal.json', JSON.stringify({
+    schemaVersion: 2,
+    rootId: 'root',
+    scaffolded: false,
+    nodes: {
+      root: {
+        name: 'Root', role: 'system', children: ['mod:api'],
+        evidenceFiles: ['src/contract.ts', 'src/missing.ts'],
+      },
+      'mod:api': {
+        name: 'API', role: 'process', moduleId: 'api',
+        children: ['st:api:start', 'st:api:stop'],
+        flows: [{ id: 'run', name: 'Run', steps: [{ order: 1, nodeId: 'st:api:start' }], evidenceFiles: ['src/action.ts'] }],
+      },
+      'st:api:start': { name: 'Start', role: 'station', evidenceFiles: ['src/entry.js'] },
+      'st:api:stop': { name: 'Stop', role: 'station', evidenceFiles: ['src/moved.js'] },
+    },
+  }));
+  const result = await scanProject(root);
+  const status = result.evidenceStatus;
   assert.equal(status.nodes.root.stale, true);
   assert.equal(status.nodes.root.brokenEvidence[0].file, 'src/missing.ts');
   assert.deepEqual(status.modules.api.uncoveredAddedFiles, ['src/new.ts']);
-  assert.deepEqual(status.modules.api.dirtyStations, ['start', 'stop']);
+  assert.deepEqual(status.modules.api.dirtyStations, ['st:api:start', 'st:api:stop']);
   assert.deepEqual(status.modules.api.affectedFlows, ['run']);
   assert.equal(status.modules.api.brokenEvidence[0].reason, 'missing');
+  // Unmapped territory should flag tracked source dir `scripts` and NOT `docs`.
+  assert.deepEqual(result.unmappedTerritories.map(u => u.path), ['scripts']);
 });

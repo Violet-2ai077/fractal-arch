@@ -414,15 +414,11 @@ export function loadFractalModel(archDir = path.resolve('.arch'), { projectRoot 
       throw error;
     }
   };
-  let resolvedFacts = facts ?? read('facts.json', null);
-  let resolvedGraph = graph ?? resolvedFacts?.graph;
-  if (!resolvedFacts && !resolvedGraph) {
-    // Transitional M1a fallback until M1b switches scanner/server to facts.json.
-    resolvedGraph = read('graph.raw.json', {});
-  }
+  const resolvedFacts = facts ?? read('facts.json', null);
+  const resolvedGraph = graph ?? resolvedFacts?.graph ?? {};
   const config = read('arch.config.json', { modules: resolvedGraph?.nodes ?? [] });
   const spec = read('fractal.json', null) ?? scaffoldFractalSpec({
-    graph: resolvedGraph ?? {},
+    graph: resolvedGraph,
     fileGraph: resolvedFacts?.fileGraph,
     config,
     projectName: config.projectName ?? resolvedGraph?.projectName ?? path.basename(projectRoot),
@@ -433,8 +429,8 @@ export function loadFractalModel(archDir = path.resolve('.arch'), { projectRoot 
     spec,
     config,
     facts: resolvedFacts,
-    graph: resolvedGraph ?? {},
-    diff: resolvedFacts?.diff ?? read('diff.summary.json', {}),
+    graph: resolvedGraph,
+    diff: resolvedFacts?.diff ?? {},
     evidenceStatus: resolvedFacts?.evidenceStatus ?? {},
     unmappedTerritories: resolvedFacts?.unmappedTerritories ?? [],
   });

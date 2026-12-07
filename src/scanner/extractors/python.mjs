@@ -3,7 +3,7 @@ import { extractSql, lineLocator } from './sql.mjs';
 const tokens = /("""|''')[\s\S]*?\1|"(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|#[^\n]*/g;
 
 export function extractPython(file, source) {
-  const imports = [], routes = [], calls = [], db = [], listeners = [], queues = [];
+  const imports = [], routes = [], calls = [], db = [], listeners = [], queues = [], routerMounts = [];
   const lineAt = lineLocator(source);
   const code = source.replace(tokens, (token, triple, offset) => {
     if (token.startsWith('#')) return token.replace(/[^\n]/g, ' ');
@@ -28,12 +28,22 @@ export function extractPython(file, source) {
       if (insideString || bare[m.index]?.trim()) visit(m, lineAt(m.index));
     }
   };
+  const routerPrefixes = new Map();
+  matches(/\b(\w+)\s*=\s*(?:APIRouter|Blueprint)\s*\([^)]*?\b(?:prefix|url_prefix)\s*=\s*['"]([^'"]+)['"]/g, m => {
+    routerPrefixes.set(m[1], m[2].replace(/\/$/, ''));
+  });
+  matches(/\b\w+\.(?:include_router|register_blueprint)\s*\(\s*([\w.]+)([^)]*)\)/g, (m, line) => {
+    const prefix = /\b(?:prefix|url_prefix)\s*=\s*['"]([^'"]+)['"]/.exec(m[2])?.[1] ?? '';
+    routerMounts.push({ prefix, symbol: m[1].split('.')[0], line });
+  });
   matches(/\b(?:path|re_path|url)\s*\(\s*r?['"]([^'"]*)['"]\s*,/g,
     (m, line) => routes.push({ method: 'ANY', path: '/' + m[1].replace(/^\^?\/?/, ''), line }));
-  matches(/@(?!mock\.|unittest\.mock\.)\w+(?:\.\w+)*\.(get|post|put|delete|patch|head|options|route|api_route)\s*\(\s*['"](\/[^'"]*)['"]([^)]*)\)/gi, (m, line) => {
-    const methods = /\bmethods\s*=\s*\[([^\]]*)\]/.exec(m[3]);
+  matches(/@(?!mock\.|unittest\.mock\.)(\w+)(?:\.\w+)*\.(get|post|put|delete|patch|head|options|route|api_route)\s*\(\s*['"](\/[^'"]*)['"]([^)]*)\)/gi, (m, line) => {
+    const prefix = routerPrefixes.get(m[1]) ?? '';
+    const fullPath = (prefix + m[3]) || '/';
+    const methods = /\bmethods\s*=\s*\[([^\]]*)\]/.exec(m[4]);
     for (const method of methods ? [...methods[1].matchAll(/['"](\w+)['"]/g)].map(x => x[1]) :
-      [/route/i.test(m[1]) ? 'GET' : m[1]]) routes.push({ method: method.toUpperCase(), path: m[2], line });
+      [/route/i.test(m[2]) ? 'GET' : m[2]]) routes.push({ method: method.toUpperCase(), path: fullPath, line });
   });
   matches(/\b(?:__tablename__|db_table|table_name)\s*=\s*['"]([\w.]+)['"]/g,
     (m, line) => db.push({ object: m[1].toLowerCase(), kind: 'table', op: 'define', operation: 'ORM model', line }));
@@ -68,5 +78,5 @@ export function extractPython(file, source) {
   for (const m of bare.matchAll(/\b(select|query|insert|update|delete)\s*\(\s*([A-Z]\w*)\b/g)) {
     orm.push({ symbol: m[2], op: writes.has(m[1]) ? 'write' : 'read', operation: m[1], line: lineAt(m.index) });
   }
-  return { imports, routes, calls, db, listeners, queues, models, orm, exports: [] };
+  return { imports, routes, calls, db, listeners, queues, models, orm, exports: [], routerMounts };
 }

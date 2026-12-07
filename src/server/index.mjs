@@ -7,16 +7,22 @@ import { fileURLToPath } from 'node:url';
 import { buildEvidenceAllowlist, loadFractalModel, readEvidenceSnippet, withDatabase } from '../core/model.mjs';
 
 const sourceDir = fileURLToPath(new URL('../', import.meta.url));
-const snapshotArtifacts = ['fractal.json', 'arch.config.json', 'arch.catalog.json', 'graph.raw.json',
-  'subgraphs.json', 'diff.summary.json', 'blueprint.status.json'];
-const artifactDirectories = ['blueprints', 'interiors'];
+const snapshotArtifacts = ['fractal.json', 'arch.config.json', 'facts.json'];
 // The scan shares the process but leaves its HTTP event loop available to other clients.
 if (parentPort && workerData?.operation === 'fractal-scan') {
-  const { graph } = scanProject(workerData.projectRoot, { archDir: workerData.archDir });
-  parentPort.postMessage({ code: 0, output: graph.nodes.length + ' modules, ' + graph.edges.length + ' edges' });
+  Promise.resolve(scanProject(workerData.projectRoot, {
+    archDir: workerData.archDir,
+    allowPlugins: Boolean(workerData.allowPlugins),
+    preview: Boolean(workerData.preview),
+  })).then(({ graph }) => {
+    parentPort.postMessage({ code: 0, output: graph.nodes.length + ' modules, ' + graph.edges.length + ' edges' });
+  }).catch(err => {
+    parentPort.postMessage({ code: 1, error: err.message });
+    process.exitCode = 1;
+  });
 }
 
-export function publicFractalModel({ archDir, projectRoot, ...model }, preview = false) {
+export function publicFractalModel({ archDir, projectRoot, fileGraph, ...model }, preview = false) {
   // Authored evidence can be stale or contain machine-local paths. Preserve URL paths on routes.
   const pathFields = new Set(['file', 'entry', 'definedIn', 'renamedTo', 'dirtyFiles', 'evidenceFiles',
     'uncoveredAddedFiles', 'from', 'to']);
@@ -47,15 +53,8 @@ const json = (res, value, status = 200) => {
 function snapshotCache(archDir, rootDir, preview) {
   const artifact = file => path.join(archDir, file);
   function fingerprint() {
-    const files = [...snapshotArtifacts, 'arch.delta.json'];
-    for (const directory of artifactDirectories) {
-      if (!fs.existsSync(artifact(directory))) continue;
-      for (const entry of fs.readdirSync(artifact(directory), { withFileTypes: true })) {
-        if (entry.isFile() && entry.name.endsWith('.json')) files.push(directory + '/' + entry.name);
-      }
-    }
-    return JSON.stringify(files.sort().map(file => {
-      const stat = fs.statSync(artifact(file), { throwIfNoEntry: file === 'graph.raw.json' });
+    return JSON.stringify([...snapshotArtifacts].sort().map(file => {
+      const stat = fs.statSync(artifact(file), { throwIfNoEntry: file === 'facts.json' });
       return [file, stat?.ctimeMs, stat?.ino, stat?.size];
     }));
   }
@@ -66,10 +65,11 @@ function snapshotCache(archDir, rootDir, preview) {
     try {
       key = fingerprint();
       if (key === cached?.key || (cached && key === failed)) return cached;
-      const graph = withDatabase(JSON.parse(fs.readFileSync(artifact('graph.raw.json'), 'utf8')));
+      const facts = JSON.parse(fs.readFileSync(artifact('facts.json'), 'utf8'));
+      const graph = withDatabase(facts?.graph ?? {});
       if (!Array.isArray(graph.nodes) || !Array.isArray(graph.edges) ||
           (graph.dbEdges !== undefined && !Array.isArray(graph.dbEdges))) throw new Error('Invalid scan');
-      const model = loadFractalModel(archDir, { graph, projectRoot: rootDir });
+      const model = loadFractalModel(archDir, { facts: { ...facts, graph }, projectRoot: rootDir });
       if (!model.validation.ok) throw new Error('Invalid model');
       const allowlist = buildEvidenceAllowlist(model, graph, rootDir);
       const dbByTarget = new Map();
@@ -144,7 +144,7 @@ function sqlRows(snapshot, target, rootDir) {
 export function createFractalServer({
   projectRoot, archDir, viewerDir = path.join(sourceDir, 'viewer'), coreDir = path.join(sourceDir, 'core'),
   host = '127.0.0.1', port = 4312, preview = !['127.0.0.1', 'localhost', '::1'].includes(host),
-  allowedHosts = [], maxSseClients = 64,
+  allowedHosts = [], maxSseClients = 64, allowPlugins = false,
 } = {}) {
   archDir = path.resolve(projectRoot ?? '.', archDir ?? '.arch');
   const rootDir = path.resolve(projectRoot ?? path.dirname(archDir));
@@ -166,26 +166,22 @@ export function createFractalServer({
   }
   const watchers = new Map();
   function watchArtifacts() {
-    for (const dir of ['', ...artifactDirectories]) {
-      const location = path.join(archDir, dir);
-      if (!fs.statSync(location, { throwIfNoEntry: false })?.isDirectory()) {
-        watchers.get(dir)?.close();
-        watchers.delete(dir);
-        continue;
-      }
-      if (watchers.has(dir)) continue;
-      watchers.set(dir, fs.watch(location, (_, name) => {
-        if (!dir && artifactDirectories.includes(name)) watchArtifacts();
-        else if (!name?.endsWith('.json')) return;
-        changes.add(dir ? dir + '/' + name : name);
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          const data = 'data: ' + JSON.stringify({ changed: [...changes] }) + '\n\n';
-          for (const client of clients) sendEvent(client, data);
-          changes.clear();
-        }, 200);
-      }));
+    if (!fs.statSync(archDir, { throwIfNoEntry: false })?.isDirectory()) {
+      watchers.get('')?.close();
+      watchers.delete('');
+      return;
     }
+    if (watchers.has('')) return;
+    watchers.set('', fs.watch(archDir, (_, name) => {
+      if (!name?.endsWith('.json')) return;
+      changes.add(name);
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const data = 'data: ' + JSON.stringify({ changed: [...changes] }) + '\n\n';
+        for (const client of clients) sendEvent(client, data);
+        changes.clear();
+      }, 200);
+    }));
   }
   watchArtifacts();
 
@@ -211,7 +207,7 @@ export function createFractalServer({
         if (scanner) fail(409, '扫描进行中');
         const result = await new Promise((resolve, reject) => {
           scanner = new Worker(new URL(import.meta.url), {
-            workerData: { operation: 'fractal-scan', projectRoot: rootDir, archDir },
+            workerData: { operation: 'fractal-scan', projectRoot: rootDir, archDir, allowPlugins: preview ? false : allowPlugins, preview },
             execArgv: [],
           });
           let result;
