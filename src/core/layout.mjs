@@ -37,13 +37,15 @@ export function tokenizeRichText(text) {
   const result = []; let last = 0; for (const match of value.matchAll(re)) { if (match.index > last) result.push({kind:'text',value:value.slice(last,match.index)}); result.push({kind:'code',value:match[0]}); last = match.index + match[0].length; } if (last < value.length) result.push({kind:'text',value:value.slice(last)}); return result;
 }
 
+const isInternalRole = role => role === 'station' || role === 'component';
+
 // Order upstream processes first; cycle edges are broken deterministically.
 function orderProcesses(children, links, ranks = new Map()) {
-  if (children.every(child => child.role === 'station')) return children;
+  if (children.every(child => isInternalRole(child.role))) return children;
   const ids = new Set(children.map(child => child.id));
   const pending = new Set(ids);
   for (const child of children) ranks.set(child.id, 0);
-  const edges = links.filter(link => ids.has(link.from.node) && ids.has(link.to.node) && link.from.node !== link.to.node);
+  const edges = (links ?? []).filter(link => link?.from && link?.to && ids.has(link.from.node) && ids.has(link.to.node) && link.from.node !== link.to.node);
   while (pending.size) {
     let ready = children.filter(child => pending.has(child.id) && !edges.some(edge => edge.to.node === child.id && pending.has(edge.from.node)));
     if (!ready.length) {
@@ -218,18 +220,25 @@ function routeOrthogonal(start, end, boxes, used) {
 
 // Deterministic geometry shared by the browser and the Node integration tests.
 export function layoutLevel(model, nodeId, options = {}) {
-  const node = model.nodes[nodeId];
+  const node = model?.nodes?.[nodeId];
   if (!node) throw new Error('Unknown node: ' + nodeId);
-  const children = node.children.map(id => model.nodes[id]);
+  const nodeInputs = node.inputs ?? [];
+  const nodeOutputs = node.outputs ?? [];
+  const nodeLinks = node.links ?? [];
+  const children = [...new Set(node.children ?? [])].map(id => model.nodes[id]).filter(Boolean);
   const ranks = new Map();
-  const groups = [orderProcesses(children.filter(n => n.role !== 'store' && n.role !== 'foundation'), node.links, ranks), children.filter(n => n.role === 'store'), children.filter(n => n.role === 'foundation')];
-  const bundled = options.bundled ?? (node.level === 0 || node.links.length > 14);
+  const groups = [
+    orderProcesses(children.filter(n => n.role !== 'store' && n.role !== 'foundation'), nodeLinks, ranks),
+    children.filter(n => n.role === 'store'),
+    children.filter(n => n.role === 'foundation'),
+  ];
+  const bundled = options.bundled ?? (node.role === 'system' || nodeLinks.length > 14);
   const offsets = options.offsets || {};
   const edgeOffsets = options.edgeOffsets || {};
   const expandedPairs = options.expandedPairs || new Set();
   const cardWidth = 350, gapX = 180, gapY = 135;
   const [main, stores, foundations] = groups;
-  const layered = (node.level === 0 || node.layout === 'layered') && main.length >= 2 &&
+  const layered = (node.role === 'system' || node.layout === 'layered') && main.length >= 2 &&
     (stores.length > 0 || foundations.length > 0);
   const tiers = new Map();
   for (const child of main) {
@@ -297,19 +306,19 @@ export function layoutLevel(model, nodeId, options = {}) {
   }
   const byCenter = new Map(blocks.map(block => [block.node.id, block.y + block.height / 2]));
   const orderRail = (ports, side) => ports.map((port, index) => {
-    const values = node.links.filter(link => link[side].node === '$self' && link[side].port === port.id)
-      .map(link => byCenter.get(link[side === 'from' ? 'to' : 'from'].node)).filter(Number.isFinite);
+    const values = nodeLinks.filter(link => link?.[side]?.node === '$self' && link[side].port === port.id)
+      .map(link => byCenter.get(link[side === 'from' ? 'to' : 'from']?.node)).filter(Number.isFinite);
     return { port, index, average: values.length ? values.reduce((a,b) => a+b, 0) / values.length : Infinity };
   }).sort((a,b) => a.average - b.average || a.index - b.index).map(item => item.port);
-  const railHeight = Math.max(node.inputs.length, node.outputs.length) * 62;
+  const railHeight = Math.max(nodeInputs.length, nodeOutputs.length) * 62;
   const height = Math.max(400, y + 30, railHeight + 120), rightX = stageX + stageWidth + (layered ? 64 : 100), width = rightX + 270;
   const rail = (ports, x, input) => ports.map((port, i) => { const delta = offsets[(input ? 'in:' : 'out:') + port.id] || { dx: 0, dy: 0 }; const top = (height - ports.length * 62) / 2 + i * 62 + delta.dy; const left = x + delta.dx; return { x: left, y: top, width: 230, height: 48, port, pin: { x: left + (input ? 230 : 0), y: top + 24 } }; });
   function tierRail(ports, input) {
     const side = input ? 'from' : 'to';
     const grouped = new Map();
     for (const port of ports) {
-      const edge = node.links.find(link => link[side].node === '$self' && link[side].port === port.id);
-      const target = blocks.find(block => block.node.id === edge?.[input ? 'to' : 'from'].node);
+      const edge = nodeLinks.find(link => link?.[side]?.node === '$self' && link[side].port === port.id);
+      const target = blocks.find(block => block.node.id === edge?.[input ? 'to' : 'from']?.node);
       const key = target?.node.id || '';
       if (!grouped.has(key)) grouped.set(key, { target, ports: [] });
       grouped.get(key).ports.push(port);
@@ -327,11 +336,19 @@ export function layoutLevel(model, nodeId, options = {}) {
     }
     return result;
   }
-  const inputRail = layered ? tierRail(node.inputs, true) : rail(orderRail(node.inputs, 'from'), 40, true);
-  const outputRail = layered ? tierRail(node.outputs, false) : rail(orderRail(node.outputs, 'to'), rightX, false);
+  const inputRail = layered ? tierRail(nodeInputs, true) : rail(orderRail(nodeInputs, 'from'), 40, true);
+  const outputRail = layered ? tierRail(nodeOutputs, false) : rail(orderRail(nodeOutputs, 'to'), rightX, false);
   const byId = Object.fromEntries(blocks.map(b => [b.node.id, b]));
+  const inputRailByPort = new Map(inputRail.map(item => [item.port.id, item]));
+  const outputRailByPort = new Map(outputRail.map(item => [item.port.id, item]));
+  const validLinks = nodeLinks.filter(link => {
+    if (!link?.from || !link?.to) return false;
+    const fromOk = link.from.node === '$self' ? inputRailByPort.has(link.from.port) : Boolean(byId[link.from.node]);
+    const toOk = link.to.node === '$self' ? outputRailByPort.has(link.to.port) : Boolean(byId[link.to.node]);
+    return fromOk && toOk;
+  });
   const grouped = new Map();
-  for (const link of node.links) {
+  for (const link of validLinks) {
     const pair = `${link.from.node}=>${link.to.node}`;
     const boundary = `${link.from.node === '$self' ? ':' + link.from.port : ''}${link.to.node === '$self' ? ':' + link.to.port : ''}`;
     const key = `${pair}${boundary}::${link.kind === 'debt' ? 'debt' : 'normal'}`;
@@ -425,7 +442,11 @@ export function layoutLevel(model, nodeId, options = {}) {
     const rawPoints = simplifyOrthogonal([fromPin, ...(middle || [fromStub, toStub]), toPin], 0.01);
     const points = applyEdgeEdits(rawPoints, fromStub, toStub, edgeOffsets[link.id]);
     for (let i=1;i<points.length;i++) used.push([points[i-1],points[i]]);
-    const segment = points.slice(1).map((point,i) => ({ a:points[i], b:point, length:Math.abs(point.x-points[i].x)+Math.abs(point.y-points[i].y) })).sort((a,b) => b.length-a.length)[0];
+    const segment = points.slice(1).map((point, i) => ({
+      a: points[i],
+      b: point,
+      length: Math.abs(point.x - points[i].x) + Math.abs(point.y - points[i].y),
+    })).sort((a, b) => b.length - a.length)[0] ?? { a: fromPin, b: toPin };
     const labelX = (segment.a.x + segment.b.x) / 2, labelY = (segment.a.y + segment.b.y) / 2;
     const path = roundedPolyline(points, 8);
     return { ...link, fromPin, toPin, path, points, labelX, labelY };
@@ -457,7 +478,7 @@ export function tracePortPath(modelOrNode, containerOrPort, portOrDirection, dir
     const declared = (child.portMappings ?? []).filter(mapping => mapping[forward ? 'input' : 'output'] === entry)
       .map(mapping => mapping[forward ? 'output' : 'input']);
     if (declared.length) return declared.filter(id => child[endPorts].some(port => port.id === id));
-    if (child.role === 'station' && child.inputs.length === 1 && child.outputs.length === 1) {
+    if (isInternalRole(child.role) && child.inputs.length === 1 && child.outputs.length === 1) {
       return [child[endPorts][0].id];
     }
     if (!child.links.length) return [];

@@ -3,13 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { scanProject } from '../src/scanner/index.mjs';
-import { loadFractalModel } from '../src/core/model.mjs';
+import { hasStrictFailures, loadFractalModel } from '../src/core/model.mjs';
 import { createFractalServer, publicFractalModel } from '../src/server/index.mjs';
 
 const usage = `fractal-arch — explore the architecture of a repository or workspace
 
   fractal-arch scan [projectDir] [--arch-dir <dir>] [--init]
-  fractal-arch validate [projectDir] [--arch-dir <dir>] [--json]
+  fractal-arch validate [projectDir] [--arch-dir <dir>] [--json] [--strict]
   fractal-arch serve [projectDir] [--arch-dir <dir>] [--host <ip>] [--port <n>] [--preview] [--allowed-hosts <csv>]
   fractal-arch export [projectDir] [--arch-dir <dir>] [--out <file>]
   fractal-arch --help
@@ -20,7 +20,7 @@ inside the project (default .arch). Export writes JSON to stdout unless --out is
 function main([command, ...args]) {
   if (!command || ['--help', '-h', 'help'].includes(command) || args.includes('--help')) return console.log(usage);
   const string = { type: 'string' }, boolean = { type: 'boolean' };
-  const commands = { scan: { init: boolean }, validate: { json: boolean }, export: { out: string },
+  const commands = { scan: { init: boolean }, validate: { json: boolean, strict: boolean }, export: { out: string },
     serve: { host: string, port: string, preview: boolean, 'allowed-hosts': string } };
   if (!Object.hasOwn(commands, command)) throw new Error('Unknown command ' + command);
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { 'arch-dir': string, ...commands[command] } });
@@ -48,7 +48,7 @@ function main([command, ...args]) {
       console.log(errors.length + ' errors, ' + warnings.length + ' warnings');
       for (const error of errors) console.log(error.code, error.nodeId ?? error.moduleId);
     }
-    if (!model.validation.ok) process.exitCode = 1;
+    if (!model.validation.ok || (values.strict && hasStrictFailures(model.validation))) process.exitCode = 1;
     return;
   }
   const body = JSON.stringify(publicFractalModel(model), null, 2) + '\n';

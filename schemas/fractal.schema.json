@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://fractal-arch.dev/schemas/fractal.schema.json",
+  "title": "fractal-arch unified fractal model (Schema v2)",
+  "type": "object",
+  "required": ["rootId", "nodes"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": {
+      "type": "integer",
+      "const": 2,
+      "default": 2
+    },
+    "rootId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scaffolded": {
+      "type": "boolean",
+      "default": false
+    },
+    "truth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ignoreRuntimeFrom": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "nodes": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/node" }
+    },
+    "concepts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/concept" }
+    }
+  },
+  "$defs": {
+    "role": {
+      "type": "string",
+      "enum": ["system", "domain", "process", "store", "foundation", "station", "component"]
+    },
+    "medium": {
+      "type": "string",
+      "enum": ["http", "contract", "import", "queue", "database", "shared-db", "read", "write", "fn", "event", "file", "debt"]
+    },
+    "port": {
+      "type": "object",
+      "required": ["id", "label", "medium"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string" },
+        "medium": { "type": "string", "minLength": 1 },
+        "protocol": { "type": "string" },
+        "detail": { "type": "string" },
+        "counterpart": { "type": "string" },
+        "direction": { "type": "string", "enum": ["in", "out"] }
+      }
+    },
+    "endpoint": {
+      "type": "object",
+      "required": ["node"],
+      "additionalProperties": false,
+      "properties": {
+        "node": { "type": "string", "minLength": 1 },
+        "port": { "type": "string", "minLength": 1 }
+      }
+    },
+    "link": {
+      "type": "object",
+      "required": ["id", "from", "to", "medium"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "from": { "$ref": "#/$defs/endpoint" },
+        "to": { "$ref": "#/$defs/endpoint" },
+        "label": { "type": "string" },
+        "detail": { "type": "string" },
+        "protocol": { "type": "string" },
+        "medium": { "type": "string", "minLength": 1 },
+        "kind": { "type": "string", "enum": ["primary", "secondary", "debt"], "default": "primary" },
+        "coveredEdges": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "flowStep": {
+      "type": "object",
+      "required": ["order", "nodeId"],
+      "additionalProperties": false,
+      "properties": {
+        "order": { "type": "integer", "minimum": 1 },
+        "nodeId": { "type": "string", "minLength": 1 },
+        "linkId": { "type": "string", "minLength": 1 },
+        "packet": { "type": "string" },
+        "action": { "type": "string" }
+      }
+    },
+    "flow": {
+      "type": "object",
+      "required": ["id", "name", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/flowStep" }
+        },
+        "outputLinkId": { "type": "string", "minLength": 1 },
+        "touchesDb": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "reads": { "type": "array", "items": { "type": "string" } },
+            "writes": { "type": "array", "items": { "type": "string" } },
+            "functions": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "evidenceFiles": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "portMapping": {
+      "type": "object",
+      "required": ["input", "output"],
+      "additionalProperties": false,
+      "properties": {
+        "input": { "type": "string", "minLength": 1 },
+        "output": { "type": "string", "minLength": 1 }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": ["name", "role"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "role": { "$ref": "#/$defs/role" },
+        "subtitle": { "type": "string" },
+        "summary": { "type": "string" },
+        "why": { "type": "string" },
+        "owns": { "type": "array", "items": { "type": "string" } },
+        "invariants": { "type": "array", "items": { "type": "string" } },
+        "moduleId": { "type": ["string", "null"] },
+        "dbBay": { "type": ["string", "null"] },
+        "stage": { "type": ["string", "null"] },
+        "tier": { "type": ["integer", "null"], "minimum": 0 },
+        "layout": { "type": ["string", "null"], "enum": ["layered", "pipeline", null] },
+        "inputs": { "type": "array", "items": { "$ref": "#/$defs/port" } },
+        "outputs": { "type": "array", "items": { "$ref": "#/$defs/port" } },
+        "children": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "links": { "type": "array", "items": { "$ref": "#/$defs/link" } },
+        "flows": { "type": "array", "items": { "$ref": "#/$defs/flow" } },
+        "evidenceFiles": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+        "portMappings": { "type": "array", "items": { "$ref": "#/$defs/portMapping" } }
+      }
+    },
+    "concept": {
+      "type": "object",
+      "required": ["id", "name"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" },
+        "pattern": { "type": ["string", "null"] },
+        "nodeIds": { "type": "array", "items": { "type": "string" } },
+        "enforcedNodeIds": { "type": "array", "items": { "type": "string" } },
+        "mentionedNodeIds": { "type": "array", "items": { "type": "string" } },
+        "invariants": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["nodeId", "text"],
+            "additionalProperties": false,
+            "properties": {
+              "nodeId": { "type": "string" },
+              "nodeName": { "type": "string" },
+              "text": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

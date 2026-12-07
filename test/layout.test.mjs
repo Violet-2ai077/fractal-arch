@@ -5,7 +5,7 @@ import { layoutLevel, roundedPolyline, simplifyOrthogonal, separateLabels, apply
 const port = id => ({ id, label: id, medium: 'contract' });
 function fixture(level = 0) {
   const nodes = {};
-  const root = nodes.system = { id: 'system', level, role: 'system', children: [], links: [],
+  const root = nodes.system = { id: 'system', level, role: level === 0 ? 'system' : 'process', children: [], links: [],
     inputs: [port('request')], outputs: [port('result')] };
   for (const [id, role] of [['engine', 'process'], ['ui', 'process'], ['worker', 'process'], ['index', 'store'],
     ['blob', 'store'], ['runtime', 'foundation'], ['sdk', 'foundation']]) {
@@ -145,4 +145,16 @@ test('display text helpers fit and tokenize engineering prose', async () => {
   assert.deepEqual(splitProseParagraphs('第一段。\n第二段。'), ['第一段。', '第二段。']);
   const tokens = tokenizeRichText('/center/tasks/prepare dispatch_task.sh ai_center_task_link');
   assert.deepEqual(tokens.filter(t => t.kind === 'code').map(t => t.value), ['/center/tasks/prepare', 'dispatch_task.sh', 'ai_center_task_link']);
+});
+
+test('layoutLevel tolerates dangling children and dangling link endpoints without throwing', () => {
+  const model = fixture();
+  model.nodes.system.children.push('missing-child', 'engine');
+  model.nodes.system.links.push(
+    { id: 'bad-node', label: 'bad-node', medium: 'contract', from: { node: 'engine', port: 'out' }, to: { node: 'ghost', port: 'in' } },
+    { id: 'bad-boundary', label: 'bad-boundary', medium: 'contract', from: { node: '$self', port: 'missing-in' }, to: { node: 'ui', port: 'in' } },
+  );
+  const layout = layoutLevel(model, 'system');
+  assert.equal(layout.blocks.length, 7);
+  assert.ok(!layout.links.some(l => l.id === 'bad-node' || l.id === 'bad-boundary'));
 });
