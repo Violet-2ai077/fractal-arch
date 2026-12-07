@@ -2017,7 +2017,13 @@
       ],
       "evidenceFiles": [
         "src/viewer/app.js",
-        "src/viewer/embed.js"
+        "src/viewer/embed.js",
+        "src/viewer/state.js",
+        "src/viewer/canvas.js",
+        "src/viewer/matrix.js",
+        "src/viewer/inspector.js",
+        "src/viewer/interactions.js",
+        "src/viewer/styles.css"
       ],
       "tier": 1,
       "subtitle": "src/viewer/*",
@@ -2077,7 +2083,7 @@
       ]
     },
     "comp:viewer:embed": {
-      "name": "可嵌入分形浏览器内核",
+      "name": "原生 ESM 浏览器内核（embed + state/canvas/matrix/inspector/interactions）",
       "role": "component",
       "moduleId": "viewer",
       "inputs": [
@@ -2095,7 +2101,12 @@
         }
       ],
       "evidenceFiles": [
-        "src/viewer/embed.js"
+        "src/viewer/embed.js",
+        "src/viewer/state.js",
+        "src/viewer/canvas.js",
+        "src/viewer/matrix.js",
+        "src/viewer/inspector.js",
+        "src/viewer/interactions.js"
       ],
       "portMappings": [
         {

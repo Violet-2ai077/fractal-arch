@@ -14,7 +14,9 @@ async function fixture(t, options = {}) {
   for (const dir of [projectRoot, viewerDir, coreDir]) fs.mkdirSync(dir);
   fs.writeFileSync(path.join(projectRoot, 'schema.sql'), 'CREATE TABLE ledger(id integer);\nINSERT INTO ledger VALUES (1);');
   fs.writeFileSync(path.join(projectRoot, 'private.pem'), 'private material');
-  for (const name of ['index.html', 'styles.css', 'app.js', 'embed.js']) fs.writeFileSync(path.join(viewerDir, name), name);
+  for (const name of ['index.html', 'styles.css', 'app.js', 'embed.js', 'state.js', 'canvas.js', 'interactions.js', 'inspector.js', 'matrix.js']) {
+    fs.writeFileSync(path.join(viewerDir, name), name);
+  }
   fs.writeFileSync(path.join(coreDir, 'layout.mjs'), 'export const layout = true');
   fs.writeFileSync(path.join(coreDir, 'model.mjs'), 'private implementation');
   await scanProject(projectRoot, { archDir, init: true });
@@ -46,6 +48,8 @@ test('public model, allowlisted static assets and last-good fallback use the sel
   assert.ok(!snapshot.body.includes(directory));
   for (const field of ['archDir', 'projectRoot', 'fileGraph']) assert.equal(Object.hasOwn(model, field), false);
   for (const [url, body] of [['/', 'index.html'], ['/viewer/app.js', 'app.js'], ['/viewer/embed.js', 'embed.js'],
+    ['/viewer/state.js', 'state.js'], ['/viewer/canvas.js', 'canvas.js'], ['/viewer/interactions.js', 'interactions.js'],
+    ['/viewer/inspector.js', 'inspector.js'], ['/viewer/matrix.js', 'matrix.js'],
     ['/viewer/styles.css', 'styles.css'], ['/core/layout.mjs', 'export const layout = true']]) {
     assert.equal((await request(server, url)).body, body);
   }

@@ -1,7 +1,7 @@
 {
   "name": "fractal-arch",
-  "version": "0.1.0",
-  "description": "Zero-dependency fractal architecture compiler, polyglot multi-repo scanner, and interactive IOAYN explorer",
+  "version": "0.2.0",
+  "description": "Zero-dependency Agent-Native fractal architecture compiler, evidence verifier, and interactive IOAYN explorer",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -10,14 +10,30 @@
   "bin": {
     "fractal-arch": "./bin/fractal-arch.mjs"
   },
+  "types": "./types/index.d.ts",
+  "files": [
+    "bin/",
+    "schemas/",
+    "skills/",
+    "src/",
+    "types/",
+    "LICENSE",
+    "README.md"
+  ],
   "exports": {
     ".": "./src/core/model.mjs",
     "./model": "./src/core/model.mjs",
     "./layout": "./src/core/layout.mjs",
     "./scaffold": "./src/core/scaffold.mjs",
     "./scanner": "./src/scanner/index.mjs",
+    "./agent/context": "./src/agent/context.mjs",
+    "./agent/patch": "./src/agent/patch.mjs",
+    "./agent/skill": "./src/agent/skill.mjs",
     "./server": "./src/server/index.mjs",
-    "./viewer": "./src/viewer/embed.js"
+    "./viewer": "./src/viewer/embed.js",
+    "./viewer/styles.css": "./src/viewer/styles.css",
+    "./schemas/*": "./schemas/*.json",
+    "./types": "./types/index.d.ts"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
@@ -27,10 +43,14 @@
     "architecture",
     "fractal",
     "ioayn",
+    "agent-native",
     "dependency-graph",
     "dsm",
     "monorepo",
     "multi-repo",
     "code-visualization"
-  ]
+  ],
+  "devDependencies": {
+    "happy-dom": "^20.8.9"
+  }
 }

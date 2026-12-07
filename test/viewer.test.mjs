@@ -1,0 +1,244 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { compileFractalModel } from '../src/core/model.mjs';
+
+function setupDom(t) {
+  const win = new Window({ url: 'http://localhost/' });
+  const prev = {
+    window: globalThis.window,
+    document: globalThis.document,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+  };
+  globalThis.window = win;
+  globalThis.document = win.document;
+  globalThis.requestAnimationFrame = cb => setTimeout(cb, 0);
+  globalThis.cancelAnimationFrame = id => clearTimeout(id);
+  t.after(() => {
+    globalThis.window = prev.window;
+    globalThis.document = prev.document;
+    globalThis.requestAnimationFrame = prev.requestAnimationFrame;
+    globalThis.cancelAnimationFrame = prev.cancelAnimationFrame;
+    win.close();
+  });
+  return win;
+}
+
+function sampleModel() {
+  const spec = {
+    schemaVersion: 2,
+    rootId: 'system',
+    scaffolded: false,
+    nodes: {
+      system: {
+        name: 'Sample System',
+        role: 'system',
+        summary: 'Root summary',
+        inputs: [{ id: 'in:req', label: 'HTTP Request', medium: 'http' }],
+        outputs: [{ id: 'out:res', label: 'HTTP Response', medium: 'http' }],
+        children: ['domain:core', 'mod:db'],
+        links: [
+          { id: 'l1', from: { node: '$self', port: 'in:req' }, to: { node: 'domain:core', port: 'in:0' }, label: 'Ingress', medium: 'http', kind: 'primary' },
+          { id: 'l2', from: { node: 'domain:core', port: 'out:db' }, to: { node: 'mod:db', port: 'in:write' }, label: 'Persist', medium: 'write', kind: 'primary' },
+          { id: 'l3', from: { node: 'domain:core', port: 'out:0' }, to: { node: '$self', port: 'out:res' }, label: 'Egress', medium: 'http', kind: 'primary' },
+        ],
+      },
+      'domain:core': {
+        name: 'Core Domain',
+        role: 'domain',
+        summary: 'Business domain',
+        inputs: [{ id: 'in:0', label: 'Req', medium: 'http' }],
+        outputs: [
+          { id: 'out:db', label: 'Write', medium: 'write' },
+          { id: 'out:0', label: 'Resp', medium: 'http' },
+        ],
+        children: ['mod:api'],
+        links: [
+          { id: 'd1', from: { node: '$self', port: 'in:0' }, to: { node: 'mod:api', port: 'in:0' }, label: 'Route', medium: 'http', kind: 'primary' },
+          { id: 'd2', from: { node: 'mod:api', port: 'out:db' }, to: { node: '$self', port: 'out:db' }, label: 'Save', medium: 'write', kind: 'primary' },
+          { id: 'd3', from: { node: 'mod:api', port: 'out:0' }, to: { node: '$self', port: 'out:0' }, label: 'Reply', medium: 'http', kind: 'primary' },
+        ],
+      },
+      'mod:api': {
+        name: 'API Service',
+        role: 'process',
+        moduleId: 'api',
+        inputs: [{ id: 'in:0', label: 'Req', medium: 'http' }],
+        outputs: [
+          { id: 'out:db', label: 'Write', medium: 'write' },
+          { id: 'out:0', label: 'Resp', medium: 'http' },
+        ],
+        children: ['comp:api:handler'],
+        links: [
+          { id: 'a1', from: { node: '$self', port: 'in:0' }, to: { node: 'comp:api:handler', port: 'in:0' }, label: 'In', medium: 'http', kind: 'primary' },
+          { id: 'a2', from: { node: 'comp:api:handler', port: 'out:db' }, to: { node: '$self', port: 'out:db' }, label: 'DB', medium: 'write', kind: 'primary' },
+          { id: 'a3', from: { node: 'comp:api:handler', port: 'out:0' }, to: { node: '$self', port: 'out:0' }, label: 'Out', medium: 'http', kind: 'primary' },
+        ],
+        evidenceFiles: ['src/api/handler.ts'],
+      },
+      'comp:api:handler': {
+        name: 'Handler',
+        role: 'component',
+        inputs: [{ id: 'in:0', label: 'In', medium: 'http' }],
+        outputs: [
+          { id: 'out:db', label: 'DB', medium: 'write' },
+          { id: 'out:0', label: 'Out', medium: 'http' },
+        ],
+        portMappings: [{ input: 'in:0', output: 'out:0' }, { input: 'in:0', output: 'out:db' }],
+        evidenceFiles: ['src/api/handler.ts'],
+      },
+      'mod:db': {
+        name: 'Postgres',
+        role: 'store',
+        moduleId: 'db',
+        inputs: [{ id: 'in:write', label: 'Write', medium: 'write' }],
+        outputs: [],
+        children: [],
+        links: [],
+      },
+    },
+  };
+  const model = compileFractalModel({
+    spec,
+    config: { schemaVersion: 2, modules: [{ id: 'api', paths: ['src/api'] }, { id: 'db', role: 'store', paths: [] }] },
+    graph: {
+      nodes: [{ id: 'api', files: ['src/api/handler.ts'] }, { id: 'db', files: [] }],
+      edges: [],
+      database: {
+        objects: [{ name: 'external_audit_log', kind: 'table', bay: null, definedIn: 'sql/ext.sql', definedLine: 1 }],
+        objectLinks: [],
+      },
+    },
+  });
+  return model;
+}
+
+test('dual viewer instances on the same page have zero global HTML id collisions and isolated state', async t => {
+  setupDom(t);
+  const { mountFractalViewer } = await import('../src/viewer/embed.js');
+  const hostA = document.createElement('div');
+  const hostB = document.createElement('div');
+  document.body.append(hostA, hostB);
+
+  const modelA = sampleModel();
+  const modelB = sampleModel();
+  modelB.nodes.system.name = 'Second System';
+
+  const navA = [];
+  const navB = [];
+  const selA = [];
+  const viewerA = mountFractalViewer(hostA, { model: modelA, theme: 'light', onNavigate: id => navA.push(id), onSelectNode: n => selA.push(n.id) });
+  const viewerB = mountFractalViewer(hostB, { model: modelB, theme: 'dark', onNavigate: id => navB.push(id) });
+
+  // Zero HTML elements should carry global `id` attributes; only SVG defs carry unique instance-prefixed IDs.
+  const allIds = [...document.querySelectorAll('[id]')].map(el => ({ tag: el.tagName.toLowerCase(), id: el.getAttribute('id') }));
+  assert.ok(allIds.every(item => ['marker', 'clippath'].includes(item.tag)), 'Only SVG marker/clipPath defs may have IDs: ' + JSON.stringify(allIds));
+  const uniqueIds = new Set(allIds.map(i => i.id));
+  assert.equal(uniqueIds.size, allIds.length, 'All SVG def IDs must be globally unique across instances');
+
+  // Verify independent themes and navigation state.
+  assert.equal(hostA.querySelector('.fractal-root').classList.contains('dark'), false);
+  assert.equal(hostB.querySelector('.fractal-root').classList.contains('dark'), true);
+
+  viewerA.navigate('domain:core');
+  assert.equal(navA.at(-1), 'domain:core');
+  assert.equal(navB.length, 0);
+  assert.equal(hostA.querySelector('[data-role="brand-name"]').textContent, 'Sample System');
+  assert.equal(hostB.querySelector('[data-role="brand-name"]').textContent, 'Second System');
+
+  // Verify domain role rendering & host Controller API backward compatibility.
+  viewerB.selectNode('domain:core');
+  assert.ok(hostB.querySelector('.block-domain'), 'domain role card should render with .block-domain');
+  assert.equal(viewerA.isFullscreen(), false);
+  viewerA.toggleFullscreen();
+  assert.equal(viewerA.isFullscreen(), true);
+  assert.equal(viewerB.isFullscreen(), false);
+  viewerA.setFullscreen(false);
+  assert.equal(viewerA.isFullscreen(), false);
+
+  viewerA.destroy();
+  viewerB.destroy();
+  assert.equal(hostA.children.length, 0);
+  assert.equal(hostB.children.length, 0);
+});
+
+test('overlay.nodeBadges does not collide with footer enter link, and external SQL search (nodeId: null) opens SQL evidence', async t => {
+  setupDom(t);
+  const { mountFractalViewer } = await import('../src/viewer/embed.js');
+  const host = document.createElement('div');
+  document.body.append(host);
+
+  const evidenceRequests = [];
+  const model = sampleModel();
+  const viewer = mountFractalViewer(host, {
+    model,
+    defaultDrawerOpen: true,
+    overlay: {
+      title: 'Impact Overlay',
+      highlightedNodeIds: ['domain:core'],
+      nodeBadges: { 'domain:core': '3 commits' },
+    },
+    async onReadEvidence(req) {
+      evidenceRequests.push(req);
+      return [{ operation: '定义', file: 'sql/ext.sql', snippet: { kind: 'file', file: 'sql/ext.sql', startLine: 1, highlightLine: 1, content: 'CREATE TABLE external_audit_log();' } }];
+    },
+  });
+
+  // Check overlay-badge y coordinate vs enter button y coordinate on domain:core card.
+  const domainBlock = host.querySelector('.block[data-node="domain:core"]');
+  const overlayBadge = domainBlock.querySelector('.overlay-badge');
+  const enterLink = domainBlock.querySelector('.enter');
+  assert.ok(overlayBadge && enterLink);
+  const badgeBottom = Number(overlayBadge.getAttribute('y')) + Number(overlayBadge.getAttribute('height'));
+  const enterY = Number(enterLink.getAttribute('y'));
+  assert.ok(badgeBottom < enterY - 20, `overlay badge bottom (${badgeBottom}) must not overlap enter link (${enterY})`);
+
+  // Search for external SQL object (nodeId === null) and click result -> must invoke onReadEvidence({ kind: 'sql', target }).
+  const searchInput = host.querySelector('[data-role="search"]');
+  searchInput.value = 'external_audit_log';
+  searchInput.dispatchEvent(new window.Event('input'));
+  const resultBtn = host.querySelector('[data-role="results"] button');
+  assert.ok(resultBtn, 'expected search match for external_audit_log');
+  resultBtn.click();
+  await new Promise(r => setTimeout(r, 20));
+  assert.deepEqual(evidenceRequests, [{ kind: 'sql', target: 'external_audit_log' }]);
+  assert.ok(host.querySelector('[data-role="evidence-view"]')?.textContent.includes('CREATE TABLE external_audit_log'));
+
+  // Test invalid_root graceful degradation: renders header + Truth error list without throwing.
+  const invalidModel = compileFractalModel({ spec: { schemaVersion: 2, rootId: 'missing', nodes: {} } });
+  let modelChangeCalled = false;
+  viewer.setModel(invalidModel);
+  assert.ok(host.querySelector('.parse-error-banner')?.textContent.includes('invalid_root'));
+  assert.ok(host.querySelector('[data-role="inspector"]').textContent.includes('invalid_root'));
+  assert.equal(modelChangeCalled, false);
+
+  viewer.destroy();
+});
+
+test('standalone shortcuts bind to window without requiring initial canvas focus, while embedded stays scoped to root', async t => {
+  setupDom(t);
+  const { mountFractalViewer } = await import('../src/viewer/embed.js');
+
+  // Embedded mode: window keydown 'f' does NOT toggle fullscreen; root keydown 'f' DOES.
+  const hostEmb = document.createElement('div');
+  document.body.append(hostEmb);
+  const emb = mountFractalViewer(hostEmb, { model: sampleModel() });
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+  assert.equal(emb.isFullscreen(), false);
+  hostEmb.querySelector('.fractal-root').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+  assert.equal(emb.isFullscreen(), true);
+  emb.destroy();
+
+  // Standalone mode (no options.model, fetched via apiBase): window keydown 'f' DOES toggle fullscreen immediately.
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => sampleModel() });
+  t.after(() => { globalThis.fetch = origFetch; });
+  const hostStd = document.createElement('div');
+  document.body.append(hostStd);
+  const std = mountFractalViewer(hostStd, { apiBase: 'http://localhost', enableSse: false });
+  await new Promise(r => setTimeout(r, 20));
+  window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'f', bubbles: true }));
+  assert.equal(std.isFullscreen(), true);
+  std.destroy();
+});

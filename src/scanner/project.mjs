@@ -663,7 +663,7 @@ export function findUnmappedTerritories(census, config, ignored) {
     if (ignored(dir.path)) continue;
     if (isMapped(dir.path)) continue;
     const sourceCount = dir.hasGit ? dir.trackedFiles : dir.trackedFiles + dir.untrackedFiles;
-    const hasSource = Object.keys(dir.extHistogram ?? {}).some(ext => ext !== '(no-ext)' && SOURCE_EXT_RE.test('x' + ext));
+    const hasSource = Object.keys(dir.extHistogram ?? {}).some(ext => ext !== '(no-ext)' && ext !== '.d.ts' && SOURCE_EXT_RE.test('x' + ext));
     if (!hasSource || sourceCount === 0) continue;
     // Skip container directories if all their subdirectories are mapped or excluded.
     const hasMappedDescendant = mappedPrefixes.some(p => p !== '.' && p.startsWith(dir.path + '/'));

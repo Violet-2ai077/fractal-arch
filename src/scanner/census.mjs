@@ -29,6 +29,7 @@ function isMarker(name) {
 }
 
 function fileExt(name) {
+  if (/\.d\.[cm]?ts$/i.test(name)) return '.d.ts';
   const idx = name.lastIndexOf('.');
   if (idx <= 0) return '(no-ext)';
   return name.slice(idx).toLowerCase();
@@ -96,7 +97,7 @@ function directoryStats(relDir, files, trackedSet) {
 }
 
 function hasSourceExt(extHistogram) {
-  return Object.keys(extHistogram).some(ext => ext !== '(no-ext)' && SOURCE_EXT_RE.test('x' + ext));
+  return Object.keys(extHistogram).some(ext => ext !== '(no-ext)' && ext !== '.d.ts' && SOURCE_EXT_RE.test('x' + ext));
 }
 
 function computeHint(entry, childDirs) {

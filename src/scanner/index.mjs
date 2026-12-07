@@ -30,7 +30,7 @@ const under = (file, dir) => dir === '.' || file === dir || file.startsWith(dir 
 const safePath = file => typeof file === 'string' && file.length > 0 && !/^[\\/]|[\\:\0]/.test(file) && !file.split('/').includes('..');
 
 function hasSourceFiles(dirEntry) {
-  return Object.keys(dirEntry.extHistogram ?? {}).some(ext => ext !== '(no-ext)' && SOURCE_EXT_RE.test('x' + ext));
+  return Object.keys(dirEntry.extHistogram ?? {}).some(ext => ext !== '(no-ext)' && ext !== '.d.ts' && SOURCE_EXT_RE.test('x' + ext));
 }
 
 function checkModules(root, config) {

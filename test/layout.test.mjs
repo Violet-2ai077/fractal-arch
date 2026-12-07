@@ -158,3 +158,55 @@ test('layoutLevel tolerates dangling children and dangling link endpoints withou
   assert.equal(layout.blocks.length, 7);
   assert.ok(!layout.links.some(l => l.id === 'bad-node' || l.id === 'bad-boundary'));
 });
+
+test('non-layered mode wraps wide child lists into 3-4 columns instead of a single strip', () => {
+  const nodes = {
+    mod: { id: 'mod', level: 1, role: 'process', inputs: [], outputs: [], children: [], links: [] },
+  };
+  for (let i = 0; i < 8; i++) {
+    const id = 'c' + i;
+    nodes[id] = { id, level: 2, role: 'component', inputs: [port('in')], outputs: [port('out')], children: [], links: [] };
+    nodes.mod.children.push(id);
+  }
+  const layout = layoutLevel({ rootId: 'mod', nodes }, 'mod');
+  assert.equal(layout.layered, false);
+  const distinctYs = new Set(layout.blocks.map(b => b.y));
+  assert.equal(distinctYs.size, 2, '8 non-layered children should wrap into 2 rows of 4');
+});
+
+test('large 24-node 48-edge graph routes quickly with binary-heap spatial-bucketed A* and fastPreview', () => {
+  const nodes = {
+    system: { id: 'system', level: 0, role: 'system', inputs: [port('in:0')], outputs: [port('out:0')], children: [], links: [] },
+  };
+  const N = 24;
+  for (let i = 0; i < N; i++) {
+    const id = 'n' + i;
+    const role = i >= N - 2 ? 'foundation' : i >= N - 4 ? 'store' : 'process';
+    nodes[id] = { id, level: 1, role, inputs: [port('in')], outputs: [port('out')], children: [], links: [] };
+    nodes.system.children.push(id);
+  }
+  nodes.system.links.push({ id: 'l:in', label: 'in', medium: 'http', from: { node: '$self', port: 'in:0' }, to: { node: 'n0', port: 'in' } });
+  nodes.system.links.push({ id: 'l:out', label: 'out', medium: 'http', from: { node: 'n19', port: 'out' }, to: { node: '$self', port: 'out:0' } });
+  for (let i = 0; i < 48; i++) {
+    const from = 'n' + (i % 20);
+    const to = 'n' + ((i + 1 + (i % 5)) % N);
+    if (from === to) continue;
+    nodes.system.links.push({
+      id: 'e:' + i, label: `${from}->${to}`, medium: 'import',
+      from: { node: from, port: 'out' }, to: { node: to, port: 'in' },
+    });
+  }
+  const model = { rootId: 'system', nodes };
+  const t0 = performance.now();
+  const full = layoutLevel(model, 'system', { bundled: false });
+  const elapsedFull = performance.now() - t0;
+  assert.equal(full.blocks.length, N);
+  assert.ok(full.links.length >= 45);
+  assert.ok(elapsedFull < 2000, `24-node/48-edge A* layout took ${elapsedFull.toFixed(1)}ms, expected < 2000ms`);
+
+  const t1 = performance.now();
+  const preview = layoutLevel(model, 'system', { bundled: false, fastPreview: true });
+  const elapsedPreview = performance.now() - t1;
+  assert.equal(preview.links.length, full.links.length);
+  assert.ok(elapsedPreview < 250, `fastPreview took ${elapsedPreview.toFixed(1)}ms, expected < 250ms`);
+});
