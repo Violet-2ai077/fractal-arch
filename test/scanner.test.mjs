@@ -425,6 +425,7 @@ test('windows-style backslash paths in authored config normalize to the same POS
   const { graph } = await scanProject(root, { archDir: '.arch' });
   assert.deepEqual(graph.nodes.map(node => [node.id, node.files]).sort(), [['cli', ['src/cli/b.ts']], ['core', ['src/core/a.ts']]]);
   assert.deepEqual(graph.edges.map(edge => [edge.from, edge.to]), [['cli', 'core']]);
+});
 
 test('no-AI discovery records source-bearing tooling directories as explicit excludes', async t => {
   const { root, put } = fixture(t);
@@ -436,6 +437,4 @@ test('no-AI discovery records source-bearing tooling directories as explicit exc
   assert.deepEqual(config.modules.map(module => module.id).sort(), ['api', 'core']);
   assert.deepEqual(config.exclude.map(entry => entry.path), ['scripts']);
   assert.deepEqual(unmappedTerritories, []);
-});
-
 });
