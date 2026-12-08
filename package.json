@@ -1,6 +1,6 @@
 {
   "name": "fractal-arch",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Zero-dependency Agent-Native fractal architecture compiler, evidence verifier, and interactive IOAYN explorer",
   "type": "module",
   "license": "MIT",
