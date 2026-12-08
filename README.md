@@ -2,6 +2,7 @@
 
 **English** | [中文文档 (README.zh-CN.md)](https://github.com/Violet-2ai077/fractal-arch/blob/main/README.zh-CN.md)
 
+[![npm](https://img.shields.io/npm/v/fractal-arch?logo=npm&color=cb3837)](https://www.npmjs.com/package/fractal-arch)
 [![CI](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml/badge.svg)](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Violet-2ai077/fractal-arch/blob/main/LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-brightgreen)](package.json)
@@ -58,18 +59,18 @@ Drill from L0 into any module and switch to the DSM matrix — every cell is a c
 Because `fractal-arch` has **zero runtime dependencies**, Node.js ≥ 20 is the only requirement:
 
 ```sh
-# Option 1: From npm (once published)
+# Option 1 (recommended): global install from npm
 npm install -g fractal-arch
 
-# Option 2: Directly from a Git repository URL
+# Option 2: zero-install, always the latest published release
+npx fractal-arch@latest --help
+
+# Option 3: directly from the Git repository
 npm install -g git+https://github.com/Violet-2ai077/fractal-arch.git
 
-# Option 3: Clone and link locally (no `npm install` needed!)
+# Option 4: clone and link locally (no npm install needed)
 git clone https://github.com/Violet-2ai077/fractal-arch.git ~/.local/share/fractal-arch
 cd ~/.local/share/fractal-arch && npm link
-
-# Option 4: Zero-install direct execution (after cloning)
-node ~/.local/share/fractal-arch/bin/fractal-arch.mjs --help
 ```
 
 ### Step B: Install or Read the Built-In Agent Skill

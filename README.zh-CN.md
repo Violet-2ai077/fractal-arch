@@ -2,6 +2,7 @@
 
 [English (README.md)](https://github.com/Violet-2ai077/fractal-arch/blob/main/README.md) | **中文文档**
 
+[![npm](https://img.shields.io/npm/v/fractal-arch?logo=npm&color=cb3837)](https://www.npmjs.com/package/fractal-arch)
 [![CI](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml/badge.svg)](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Violet-2ai077/fractal-arch/blob/main/LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-brightgreen)](package.json)
@@ -58,18 +59,18 @@ flowchart LR
 由于核心包**没有任何运行时 `dependencies`**，只要环境有 Node.js ≥ 20 即可直接运行：
 
 ```sh
-# 方式 1：从 npm 安装（发布后）
+# 方式 1（推荐）：从 npm 全局安装
 npm install -g fractal-arch
 
-# 方式 2：直接从 Git 仓库链接安装
+# 方式 2：零安装，永远跑已发布的最新版
+npx fractal-arch@latest --help
+
+# 方式 3：直接从 Git 仓库安装
 npm install -g git+https://github.com/Violet-2ai077/fractal-arch.git
 
-# 方式 3：克隆到本地并 link（无需执行 npm install！）
+# 方式 4：克隆到本地并 link（无需执行 npm install）
 git clone https://github.com/Violet-2ai077/fractal-arch.git ~/.local/share/fractal-arch
 cd ~/.local/share/fractal-arch && npm link
-
-# 方式 4：零安装直接运行（克隆后直接用 node 调用）
-node ~/.local/share/fractal-arch/bin/fractal-arch.mjs --help
 ```
 
 ### 第 B 步：安装或读取内置 Agent Skill
