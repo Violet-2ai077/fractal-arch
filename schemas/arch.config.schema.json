@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://fractal-arch.dev/schemas/arch.config.schema.json",
+  "$id": "https://raw.githubusercontent.com/Violet-2ai077/fractal-arch/main/schemas/arch.config.schema.json",
   "title": "fractal-arch configuration (Schema v2)",
   "type": "object",
   "required": ["modules"],

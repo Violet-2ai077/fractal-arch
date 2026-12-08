@@ -91,6 +91,14 @@ fractal-arch serve .
 - `.arch/fractal.json`（[JSON Schema](./schemas/fractal.schema.json)）：统一分形语义树（L0–L3 节点、端口、连线、业务 `flows`、横切 `concepts`、`evidenceFiles`、仅位于 L2/L3 叶子的 `portMappings`）。
 - `.arch/facts.json`：确定性扫描生成的紧凑事实文件（聚合 `fileGraph.edges`、模块 `graph`、路由/SQL、`diff`、`evidenceStatus`、`unmappedTerritories`）；`publicFractalModel` 与 `export` 会严格剥离 `fileGraph` 和本机绝对路径，绝不泄露给前端。
 
+> **编辑器自动补全与校验（可选）。** 两份 schema 都发布在稳定地址上，编辑器可以直接校验和补全这两个进 Git 的文件。在 `.arch/arch.config.json`（或 `.arch/fractal.json`）顶部加一行，VS Code / JetBrains 立即生效：
+>
+> ```json
+> "$schema": "https://raw.githubusercontent.com/Violet-2ai077/fractal-arch/main/schemas/arch.config.schema.json"
+> ```
+>
+> 注意：schema 是文档与工具产物，真正的门禁由 `validate --strict` 执行，本项目不使用 JSON Schema 引擎做运行时校验。
+
 ---
 
 ## CLI 命令全表

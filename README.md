@@ -91,6 +91,14 @@ All architecture state lives in **2 declarative files (commit to Git)** + **1 de
 - `.arch/fractal.json` ([schema](./schemas/fractal.schema.json)): Unified fractal tree (`nodes` across L0–L3, boundary ports, links, `flows`, `concepts`, `evidenceFiles`, and L2 leaf `portMappings`).
 - `.arch/facts.json`: Compact derived scan facts (aggregated `fileGraph.edges`, module `graph`, routes, SQL `dbIndex`/`dbEdges`, `diff`, `evidenceStatus`, `unmappedTerritories`). Never forwarded raw to the browser (`publicFractalModel` strips `fileGraph` and machine-local paths).
 
+> **Editor autocomplete & validation (optional).** Both schemas are published at a stable URL, so editors can validate and autocomplete the two committed files. Add one line to the top of `.arch/arch.config.json` (or `.arch/fractal.json`) and VS Code / JetBrains picks it up immediately:
+>
+> ```json
+> "$schema": "https://raw.githubusercontent.com/Violet-2ai077/fractal-arch/main/schemas/arch.config.schema.json"
+> ```
+>
+> The schemas are documentation and tooling artifacts — the CLI enforces the real gate through `validate --strict`, never through a JSON Schema engine.
+
 ---
 
 ## CLI Reference
