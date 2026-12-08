@@ -48,7 +48,8 @@
   ],
   "exclude": [
     { "path": "test", "reason": "自动化测试套件，非生产运行时模块" },
-    { "path": "examples", "reason": "独立可选插件示范目录，隔离于核心零依赖包之外" }
+    { "path": "examples", "reason": "独立可选插件示范目录，隔离于核心零依赖包之外" },
+    { "path": "scripts", "reason": "开发期测试运行器，非运行时架构模块" }
   ],
   "forbidden": [
     { "from": "core", "to": "scanner", "reason": "核心模型引擎不得反向依赖扫描器" },

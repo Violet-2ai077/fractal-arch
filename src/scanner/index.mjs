@@ -170,6 +170,15 @@ export function discoverProject(projectRoot = '.', options = {}) {
       if (!modulePaths.includes('.')) modulePaths.push('.');
     }
 
+    // Directories discovery deliberately refuses to model (docs, schemas, skills, scripts) must still be
+    // spelled out as excludes, otherwise every no-AI run ships configs that fail the unmapped_territory gate.
+    const covered = rel => modulePaths.some(dir => under(rel, dir));
+    for (const dir of activeDepth1) {
+      if (!hasSourceFiles(dir) || covered(dir.path)) continue;
+      if (!DOC_AND_META_DIRS.has(dir.path.toLowerCase())) continue;
+      addExclude(dir.path, '文档 / 工具 / 元数据目录');
+    }
+
     const modules = makeModulesFromPaths(root, modulePaths);
     config = scaffoldConfig({ projectName: path.basename(root), modules, exclude });
   }
