@@ -1,0 +1,180 @@
+# fractal-arch
+
+[English (README.md)](./README.md) | **中文文档**
+
+**v0.2.0 — 零运行时依赖的 Agent-Native 架构编译器、证据验证器与交互式浏览器**
+
+`fractal-arch` 是一款专为 **Coding Agent 与人类工程师协同** 设计的分形架构工具，基于 Node.js ≥ 20 与零构建原生浏览器 ESM，**核心包零运行时依赖**，适用于单仓库、Monorepo 以及多子仓 Workspace：
+
+- **确定性事实 × Agent 语义合成**：将语言无关的目录地形普查（`census`）、确定性静态扫描（`scan` → `.arch/facts.json`）与语义架构意图（`.arch/fractal.json`）彻底解耦，既杜绝纯 AI 手写架构图的幻觉，又告别固定目录黑名单误判。
+- **灵活的分形层级（3 层 / 4 层）**：默认生成干净的 3 层结构（`L0 system → L1 模块 → L2 内部组件/工站`），超大仓可自由引入 `L1 domain` 域分组形成 4 层；全引擎采用角色与结构谓词，彻底废除数字 `level` 硬编码。
+- **IOAYN 因果追踪与实证分级**：支持从输入端口逐跳剥洋葱或从输出端口逆向溯源（`tracePortPath`）；每条连线严格区分 **FACT**（静态实证）、**INFERENCE**（语义推导）、**DEBT**（治理债）与 **CONFLICT**（架构红线冲突/失效证据）。
+- **实时排错工作台与可嵌入浏览器**：Calm Layered Bus 画布、DSM 交互矩阵、业务 Flow、概念防线投影、源码/SQL 证据白名单预览；即使模型校验失败也能正常打开排错，支持零全局 `id` 的同页多实例宿主嵌入。
+
+---
+
+## 🤖 给 Coding Agent 的零人工安装与执行指南
+
+> **给人类用户：** 你完全不需要自己执行任何命令。直接把本仓库链接丢给你的 Coding Agent（Antigravity、Claude Code、Codex、Cursor 等），发送下面这句话即可：
+>
+> **“请阅读这个 `fractal-arch` 仓库，自行安装 CLI 和内置 Skill，然后为我当前工作区生成并通过严格校验的 `.arch/` 分形架构图。”**
+
+### 第 A 步：安装 `fractal-arch`（任选一种，零运行时依赖）
+
+由于核心包**没有任何运行时 `dependencies`**，只要环境有 Node.js ≥ 20 即可直接运行：
+
+```sh
+# 方式 1：从 npm 安装（发布后）
+npm install -g fractal-arch
+
+# 方式 2：直接从 Git 仓库链接安装
+npm install -g git+<仓库URL>
+
+# 方式 3：克隆到本地并 link（无需执行 npm install！）
+git clone <仓库URL> ~/.local/share/fractal-arch
+cd ~/.local/share/fractal-arch && npm link
+
+# 方式 4：零安装直接运行（克隆后直接用 node 调用）
+node ~/.local/share/fractal-arch/bin/fractal-arch.mjs --help
+```
+
+### 第 B 步：安装或读取内置 Agent Skill
+
+本仓库随包内置标准化的 [skills/fractal-arch/SKILL.md](./skills/fractal-arch/SKILL.md)，完整定义了防幻觉作业流与校验闭环：
+
+```sh
+# 安装到对应 Agent 的 skills 目录（自动生成 <目录>/fractal-arch/SKILL.md）
+fractal-arch skill --install ~/.gemini/config/skills      # Antigravity / Gemini
+fractal-arch skill --install ~/.claude/skills             # Claude Code
+fractal-arch skill --install .agents/skills               # 当前项目级 Agent skills
+
+# 或直接打印到终端立即按流程执行
+fractal-arch skill --print
+```
+
+### 第 C 步：Agent 自主执行闭环
+
+在目标项目根目录依次执行（如需自定义数据目录，除 `skill` 外均支持 `--arch-dir <dir>`）：
+
+```sh
+# 0. 地形普查（语言无关 X 光：Git 忽略、tracked/untracked 文件数、后缀分布、manifest 特征）
+fractal-arch census . --json
+
+#    -> 裁决边界：独立纳管模块 / 私有辅助目录归并进 modules[].paths / 虚拟 store(paths:[]) /
+#       显式 exclude({ path, reason })，写入 .arch/arch.config.json (schemaVersion: 2)。
+
+# 1. 确定性扫描 + 真实 L2 聚类脚手架
+fractal-arch scan . --init --json
+
+# 2. 分层语义合成（按 Token 预算取证 -> 原子局部/批量修补，避免整文件改写损坏）
+fractal-arch context . --json --budget 6000
+fractal-arch context . --focus mod:<模块ID> --json --budget 6000
+fractal-arch patch . --node mod:<模块ID> --in patch.json
+fractal-arch patch . --batch batch.json         # 单次事务修改多节点/概念，并置 scaffolded: false
+
+# 3. 反幻觉与端口守恒严格门禁（循环修复直到 ok: true 且 0 错误、0 高危告警）
+fractal-arch validate . --strict --json
+
+# 4. 启动实时交互工作台供人类审阅
+fractal-arch serve .
+```
+
+> **中英文兼容说明**：Agent 合成的节点名称、摘要（`summary`）、设计动机（`why`）、职责（`owns`）、不变量（`invariants`）、Flow 与概念防线均兼容**中文或英文**——请根据用户提问或目标仓库的主要语言自然输出。
+
+---
+
+## 统一数据模型（Schema v2）
+
+所有架构数据收敛为 **2 个声明文件（提交进 Git）** + **1 个派生事实文件（建议加入 `.gitignore`）**：
+
+- `.arch/arch.config.json`（[JSON Schema](./schemas/arch.config.schema.json)）：物理边界与治理契约（`modules` 支持多 `paths` 归并与虚拟 `store` 的 `paths: []`、安全前缀/glob `exclude`、架构红线 `forbidden`、可选 `plugins`、`truth.ignoreRuntimeFrom`）。
+- `.arch/fractal.json`（[JSON Schema](./schemas/fractal.schema.json)）：统一分形语义树（L0–L3 节点、端口、连线、业务 `flows`、横切 `concepts`、`evidenceFiles`、仅位于 L2/L3 叶子的 `portMappings`）。
+- `.arch/facts.json`：确定性扫描生成的紧凑事实文件（聚合 `fileGraph.edges`、模块 `graph`、路由/SQL、`diff`、`evidenceStatus`、`unmappedTerritories`）；`publicFractalModel` 与 `export` 会严格剥离 `fileGraph` 和本机绝对路径，绝不泄露给前端。
+
+---
+
+## CLI 命令全表
+
+除 `skill` 外，所有命令统一支持 `--arch-dir <dir>`（相对 `projectDir` 解析，默认 `.arch`）：
+
+| 命令 | 用途 | 关键参数 |
+| :--- | :--- | :--- |
+| `fractal-arch census [dir]` | 语言无关目录地形普查（含 `git check-ignore` 与遍历条数熔断） | `--arch-dir`, `--depth <n>`, `--json` |
+| `fractal-arch scan [dir]` | 确定性扫描、真实 L2 聚类脚手架与变更检测 | `--arch-dir`, `--init`, `--allow-plugins`, `--json` |
+| `fractal-arch context [dir]` | 输出面向 Agent 的 Token 预算化证据包（缺少 `facts.json` 时自动只读扫描） | `--arch-dir`, `--focus <nodeId>`, `--budget <n>`, `--json` |
+| `fractal-arch patch [dir]` | 原子单节点浅合并 / 整替换 / 事务性 `--batch` 修补 `fractal.json` | `--arch-dir`, `--node`, `--replace`, `--remove-node`, `--concept`, `--scaffolded`, `--batch`, `--in`, `--json` |
+| `fractal-arch validate [dir]` | 端口守恒、实证率统计与反幻觉门禁 | `--arch-dir`, `--json`, `--strict` |
+| `fractal-arch serve [dir]` | 启动交互审阅与实时排错工作台（放行非法模型、SSE `parse-error`） | `--arch-dir`, `--host`, `--port`, `--preview`, `--allowed-hosts`, `--allow-plugins` |
+| `fractal-arch export [dir]` | 导出便携只读模型 JSON（剥离 `fileGraph` 与本机路径） | `--arch-dir`, `--out <file>` |
+| `fractal-arch skill` | 输出或安装内置 Coding Agent `SKILL.md` | `--print`, `--install <path>` |
+
+### 严格门禁语义（`validate --strict`）
+
+普通模式仅存在结构 `errors` 时返回退出码 `1`；`--strict` 模式下命中以下任一高危告警也会返回退出码 `1`：`architecture_violation`、`broken_evidence`、`stale_evidence`、`undeclared_coupling`、`unmapped_territory`、`overbroad_covered_edge`（如 `"*->*"`）。
+
+---
+
+## 可插拔提取器与防 RCE 安全边界
+
+内置 Tier 0 提取器开箱覆盖 **TypeScript / JavaScript / Vue**、**Python**（支持同模块优先解析）、**SQL / Python ORM**。
+
+如需接入高精度多语言 AST 解析（如 Go / Rust Tree-sitter，见独立隔离示例 [examples/tree-sitter-plugin/](./examples/tree-sitter-plugin/README.md)），可在 `arch.config.json#plugins` 中挂载外部插件（支持 `mode: 'override' | 'augment'` 与跨文件 `linkProject` 钩子）。
+
+> **安全边界（防第三方仓库 RCE）**：由于 `arch.config.json` 随仓库提交，**所有非内置外部插件（本地路径与 npm 包）默认拒绝加载**，必须显式传入 `--allow-plugins`（编程参数 `allowPlugins: true`）才放行；且 `serve --preview` 强制禁用全部外部插件。
+
+---
+
+## 嵌入宿主 Web 应用
+
+Viewer 为零构建原生浏览器 ESM，全部采用 `data-role` 隔离（**零全局 HTML `id` 冲突**），支持同页多实例挂载且 100% 保持宿主嵌入 API 向后兼容：
+
+```js
+import { mountFractalViewer } from 'fractal-arch/viewer';
+// 样式通过 `fractal-arch/viewer/styles.css` 加载
+
+const viewer = mountFractalViewer(document.querySelector('#architecture'), {
+  model, // CLI export 导出的 FractalModel JSON（嵌入模式无需 HTTP/SSE）
+  theme: 'auto', // 'light' | 'dark' | 'auto'
+  overlay: {
+    title: '本周变更影响',
+    summary: '高亮当前分支涉及的模块',
+    highlightedNodeIds: ['mod:api'],
+    nodeBadges: { 'mod:api': '4 commits' },
+    dimUnmatched: true
+  },
+  onSelectNode(node) { /* ... */ },
+  onNavigate(nodeId) { /* ... */ },
+  async onReadEvidence(request) {
+    // request: { kind: 'file', file, line } | { kind: 'sql', target }
+    return await readAllowedEvidence(request);
+  }
+});
+
+viewer.setOverlay(null);
+viewer.setModel(nextModel);
+viewer.navigate('mod:api');
+viewer.selectNode('mod:api');
+viewer.fit();
+viewer.toggleFullscreen();
+viewer.destroy();
+```
+
+---
+
+## 画布与快捷键操作
+
+| 操作 | 效果 |
+| :--- | :--- |
+| 右键拖动 / 中键拖动 | 平移画布 |
+| 短按右键 / 单击空白 / `Esc` | 清除选中与投影，返回当前层级全景 |
+| 双击容器 / 双击空白 | 下钻进入内部 / 适应视图 |
+| 左键拖动卡片、端口、连线或标签 | 调整布局（点击 `↺ 重置布局` 还原） |
+| 滚轮 / `+` / `−` | 缩放画布 |
+| `/` 或 `Ctrl/Cmd+K` | 搜索节点、HTTP 路由与数据库对象 |
+| `R` / `F` | 适应视图 / 切换全屏 |
+| `←` / `→` | 切换 Flow 步骤或 IOAYN 剥洋葱层数 |
+| `Backspace` | 清除焦点或返回上一级 |
+
+## License
+
+[MIT](LICENSE)

@@ -18,7 +18,8 @@
     "src/",
     "types/",
     "LICENSE",
-    "README.md"
+    "README.md",
+    "README.zh-CN.md"
   ],
   "exports": {
     ".": "./src/core/model.mjs",

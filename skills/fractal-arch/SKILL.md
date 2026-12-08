@@ -7,6 +7,13 @@ description: Build, synthesize, verify, and incrementally maintain a verifiable 
 
 Use this workflow whenever a user asks to establish, enrich, audit, or update a repository's fractal architecture map.
 
+## Prerequisites & Bootstrap (If `fractal-arch` Is Not Yet Installed)
+
+`fractal-arch` has **zero runtime dependencies** (requires only Node.js ≥ 20). If `fractal-arch` is not on `PATH`:
+- From npm: `npm install -g fractal-arch`
+- From Git URL: `npm install -g git+<REPO_URL>`
+- Zero-install clone: `git clone <REPO_URL> ~/.local/share/fractal-arch` and either run `npm link` inside it or invoke `node ~/.local/share/fractal-arch/bin/fractal-arch.mjs` directly.
+
 ## Core Principles
 
 1. **Physical directories ≠ logical architecture boundaries**: Always inspect the repository terrain first (`census`) before deciding which directories are modules, merged helpers, virtual stores, or excluded noise.
@@ -15,6 +22,7 @@ Use this workflow whenever a user asks to establish, enrich, audit, or update a 
    - **Never** write static `portMappings` on L1 module containers (let `tracePortPath` dynamically traverse internal L2 links). Only L2/L3 leaf nodes (`component`/`station`) may declare `portMappings`.
    - **Never** use overbroad wildcards like `coveredEdges: ["*->*"]` or `["*"]` to hide `undeclared_coupling`.
    - **Never** assign another module's files into `evidenceFiles` (`cross_module_evidence`).
+4. **Bilingual compatibility (EN / ZH)**: Write `name`, `summary`, `why`, `owns`, `invariants`, `flows`, and `concepts` in **English or Chinese**, matching the user's request or the repository's primary documentation language.
 
 ---
 

@@ -1,75 +1,149 @@
 # fractal-arch
 
-**v0.2.0 — Agent-Native 架构编译器、证据验证器与交互式浏览器**
+**English** | [中文文档 (README.zh-CN.md)](./README.zh-CN.md)
 
-`fractal-arch` 以 **零运行时依赖**（Node.js ≥ 20）将代码仓库中的静态事实、架构边界与业务语义组织为可验证、可交互的分形架构地图（支持默认 3 层 `L0 system → L1 模块 → L2 内部组件` 及大仓可选 4 层 `L1 domain`）。通过 **IOAYN 输入剥洋葱 / 输出逆向溯源** 追踪端口因果链，以 **FACT / INFERENCE / DEBT / CONFLICT** 区分静态实证与语义推导，并提供面向 Coding Agent 的完整闭环工具链与实时排错工作台。
+**v0.2.0 — Zero-Dependency Agent-Native Architecture Compiler, Evidence Verifier & Interactive Explorer**
 
-## 核心架构（Schema v2）
+`fractal-arch` turns any single repository, monorepo, or multi-repo workspace into a **verifiable, interactive fractal architecture map** with **zero runtime dependencies** (Node.js ≥ 20, zero-build native browser ESM).
 
-所有架构数据统一收敛至 `.arch/` 下的 2 个声明文件（进 Git） + 1 个派生事实文件（可 `.gitignore`）：
+- **Deterministic Facts + Agent Semantics**: Separates objective directory terrain (`census`) and static code facts (`scan` → `.arch/facts.json`) from semantic intent (`.arch/fractal.json`), eliminating AI hallucination while avoiding brittle directory-guessing rules.
+- **Fractal Hierarchy (3 or 4 Levels)**: Supports default 3-level trees (`L0 system → L1 modules → L2 internal components/stations`) and optional 4-level domain grouping (`L1 domain`), driven purely by structural role predicates rather than numeric level hardcoding.
+- **IOAYN Tracing & Epistemic Grounding**: Peel inputs forward or trace outputs backward across nested modules (`tracePortPath`), with every link classified as **FACT** (static scan evidence), **INFERENCE** (semantic modeling), **DEBT** (known tech debt), or **CONFLICT** (redline violation / broken evidence).
+- **Interactive Workbench & Embeddable Viewer**: Calm Layered Bus SVG canvas, DSM Interaction Matrix, Business Flows, Concept Defense projections, allowlisted source/SQL evidence preview, live debugging even on invalid models, and zero-global-ID multi-instance host embedding.
 
-- `.arch/arch.config.json`：物理边界契约（`modules` 支持多 `paths` 归并与虚拟 `store` `paths: []`、安全 glob `exclude`、架构红线 `forbidden`、可选 `plugins`）
-- `.arch/fractal.json`：统一分形语义树（节点、端口、连线、业务 Flow、概念防线、L2 叶子 `portMappings`）
-- `.arch/facts.json`：确定性扫描派生产物（聚合文件图 `fileGraph`、模块图 `graph`、路由/SQL、`diff`、`evidenceStatus`、`unmappedTerritories`）
+---
 
-## CLI 命令全表
+## 🤖 For Coding Agents (Zero-Touch Installation & Execution)
 
-除 `skill` 外，所有命令统一支持 `--arch-dir <dir>`（相对项目根目录解析，默认 `.arch`）：
+> **Human users:** You don't have to run anything manually. Just hand this repository URL to your Coding Agent (Antigravity, Claude Code, Codex, Cursor, etc.) with a prompt like:
+>
+> *"Read this `fractal-arch` repository, install the CLI and its built-in skill, then generate and strictly validate `.arch/` for my current workspace."*
 
-| 命令 | 用途 | 关键参数 |
-| :--- | :--- | :--- |
-| `fractal-arch census [dir]` | 语言无关目录地形普查（含 `git check-ignore` 与遍历熔断） | `--arch-dir`, `--depth <n>`, `--json` |
-| `fractal-arch scan [dir]` | 确定性扫描、L2 聚类脚手架与变更检测 | `--arch-dir`, `--init`, `--allow-plugins`, `--json` |
-| `fractal-arch context [dir]` | 输出面向 Coding Agent 的 Token 预算化证据包 | `--arch-dir`, `--focus <nodeId>`, `--budget <n>`, `--json` |
-| `fractal-arch patch [dir]` | 原子局部合并 / 替换 / 批量事务修补 `fractal.json` | `--arch-dir`, `--node`, `--replace`, `--remove-node`, `--concept`, `--scaffolded`, `--batch`, `--in` |
-| `fractal-arch validate [dir]` | 端口守恒、实证率与反幻觉门禁 | `--arch-dir`, `--json`, `--strict` |
-| `fractal-arch serve [dir]` | 启动交互式审阅与实时排错工作台（放行非法模型、SSE `parse-error`） | `--arch-dir`, `--host`, `--port`, `--preview`, `--allowed-hosts`, `--allow-plugins` |
-| `fractal-arch export [dir]` | 导出便携只读模型 JSON（剥离 `fileGraph` 与本机路径） | `--arch-dir`, `--out <file>` |
-| `fractal-arch skill` | 输出或安装内置 Coding Agent `SKILL.md` | `--print`, `--install <path>` |
+### Step A: Install `fractal-arch` (Choose Any Method — Zero Runtime Dependencies)
 
-## 快速开始
+Because `fractal-arch` has **zero runtime dependencies**, Node.js ≥ 20 is the only requirement:
 
 ```sh
-# 1. 地形普查（Agent 第 0 步）
+# Option 1: From npm (once published)
+npm install -g fractal-arch
+
+# Option 2: Directly from a Git repository URL
+npm install -g git+<REPO_URL>
+
+# Option 3: Clone and link locally (no `npm install` needed!)
+git clone <REPO_URL> ~/.local/share/fractal-arch
+cd ~/.local/share/fractal-arch && npm link
+
+# Option 4: Zero-install direct execution (after cloning)
+node ~/.local/share/fractal-arch/bin/fractal-arch.mjs --help
+```
+
+### Step B: Install or Read the Built-In Agent Skill
+
+`fractal-arch` ships with a standard `SKILL.md` (`skills/fractal-arch/SKILL.md`) that defines the exact anti-hallucination workflow:
+
+```sh
+# Install into your Agent's skills directory (creates <dir>/fractal-arch/SKILL.md)
+fractal-arch skill --install ~/.gemini/config/skills      # Antigravity / Gemini
+fractal-arch skill --install ~/.claude/skills             # Claude Code
+fractal-arch skill --install .agents/skills               # Project-local Agent skills
+
+# Or print the skill directly to stdout to follow immediately
+fractal-arch skill --print
+```
+
+### Step C: Autonomous Agent Execution Loop
+
+Run these commands in the target workspace (add `--arch-dir <dir>` if using a custom directory instead of `.arch`):
+
+```sh
+# 0. Terrain X-ray (language-agnostic: gitIgnored, tracked/untracked counts, manifests, ext histograms)
 fractal-arch census . --json
 
-# 2. 扫描并生成 .arch/arch.config.json、.arch/fractal.json、.arch/facts.json
-fractal-arch scan . --init
+#    -> Decide module boundaries (managed modules, merged helper paths, virtual stores with paths:[],
+#       explicit exclude rules with reasons) and write .arch/arch.config.json (schemaVersion: 2).
 
-# 3. 导出 Token 预算证据包并原子修补语义
-fractal-arch context . --focus mod:core --json
-fractal-arch patch . --node mod:core --in patch.json
+# 1. Deterministic scan + real L2 scaffold
+fractal-arch scan . --init --json
 
-# 4. 运行反幻觉与端口守恒门禁（CI 推荐 --strict）
+# 2. Layered semantic synthesis (Token-budgeted evidence pack -> atomic transactional patch)
+fractal-arch context . --json --budget 6000
+fractal-arch context . --focus mod:<moduleId> --json --budget 6000
+fractal-arch patch . --node mod:<moduleId> --in patch.json
+fractal-arch patch . --batch batch.json         # Atomic multi-node/concept update + set scaffolded: false
+
+# 3. Anti-hallucination conservation gate (loop until ok: true, 0 errors, 0 strict warnings)
 fractal-arch validate . --strict --json
 
-# 5. 启动实时交互与排错工作台
+# 4. Launch interactive workbench for human review
 fractal-arch serve .
 ```
 
-### 插件安全边界
+> **Language Compatibility (EN / ZH):** Author node names, summaries, `why`, `owns`, `invariants`, flows, and concepts in **English or Chinese** matching the user's prompt or target repository's primary language. All schemas, CLI diagnostics, and the Viewer UI handle both English and Chinese seamlessly.
 
-`arch.config.json#plugins` 支持异步提取器插件（`mode: 'override' | 'augment'` 及跨文件 `linkProject` 钩子）。为防止第三方仓库 RCE，**所有非内置外部插件默认拒绝加载**，必须显式传入 `--allow-plugins`（编程参数 `allowPlugins: true`），且 `serve --preview` 强制禁用全部外部插件。
+---
 
-## 嵌入宿主应用
+## Unified Data Model (Schema v2)
 
-Viewer 为零构建原生浏览器 ESM，使用 `data-role` 彻底隔离 DOM（零全局 `id` 冲突），支持同页多实例挂载：
+All architecture state lives in **2 declarative files (commit to Git)** + **1 derived facts file (safe to `.gitignore`)**:
+
+- `.arch/arch.config.json` ([schema](./schemas/arch.config.schema.json)): Physical boundary & governance contract (`modules` with multi-path merging and virtual `store` `paths: []`, safe prefix/glob `exclude`, `forbidden` architecture redlines, optional `plugins`, `truth.ignoreRuntimeFrom`).
+- `.arch/fractal.json` ([schema](./schemas/fractal.schema.json)): Unified fractal tree (`nodes` across L0–L3, boundary ports, links, `flows`, `concepts`, `evidenceFiles`, and L2 leaf `portMappings`).
+- `.arch/facts.json`: Compact derived scan facts (aggregated `fileGraph.edges`, module `graph`, routes, SQL `dbIndex`/`dbEdges`, `diff`, `evidenceStatus`, `unmappedTerritories`). Never forwarded raw to the browser (`publicFractalModel` strips `fileGraph` and machine-local paths).
+
+---
+
+## CLI Reference
+
+Every command except `skill` supports `--arch-dir <dir>` (resolved relative to `projectDir`, default `.arch`):
+
+| Command | Purpose | Key Options |
+| :--- | :--- | :--- |
+| `fractal-arch census [dir]` | Language-agnostic directory terrain X-ray (`git check-ignore` + walk cutoff) | `--arch-dir`, `--depth <n>`, `--json` |
+| `fractal-arch scan [dir]` | Deterministic static scan, L2 clustering scaffold & drift detection | `--arch-dir`, `--init`, `--allow-plugins`, `--json` |
+| `fractal-arch context [dir]` | Token-budgeted structured synthesis context for Coding Agents (auto-scans if `facts.json` is absent) | `--arch-dir`, `--focus <nodeId>`, `--budget <n>`, `--json` |
+| `fractal-arch patch [dir]` | Atomic partial merge, full replace, or transactional batch edit on `fractal.json` | `--arch-dir`, `--node`, `--replace`, `--remove-node`, `--concept`, `--scaffolded`, `--batch`, `--in`, `--json` |
+| `fractal-arch validate [dir]` | Port conservation, epistemic summary & anti-hallucination gate | `--arch-dir`, `--json`, `--strict` |
+| `fractal-arch serve [dir]` | Interactive explorer & live debugging workbench (serves invalid models + SSE `parse-error`) | `--arch-dir`, `--host`, `--port`, `--preview`, `--allowed-hosts`, `--allow-plugins` |
+| `fractal-arch export [dir]` | Export portable read-only model JSON (strips `fileGraph` & local paths) | `--arch-dir`, `--out <file>` |
+| `fractal-arch skill` | Print or install the built-in Coding Agent `SKILL.md` | `--print`, `--install <path>` |
+
+### Strict Gate (`validate --strict`)
+
+Standard `validate` exits `1` only on structural `errors`. With `--strict`, it also exits `1` on high-risk warnings: `architecture_violation`, `broken_evidence`, `stale_evidence`, `undeclared_coupling`, `unmapped_territory`, and `overbroad_covered_edge` (such as `"*->*"`).
+
+---
+
+## Pluggable Extractors & Security Boundary
+
+Built-in Tier-0 extractors cover **TypeScript / JavaScript / Vue**, **Python** (with same-module-first resolution), and **SQL / Python ORM**.
+
+For additional languages or custom AST parsing (e.g., Go / Rust via Tree-sitter — see the isolated example in [examples/tree-sitter-plugin/](./examples/tree-sitter-plugin/README.md)), configure `arch.config.json#plugins` (`mode: 'override' | 'augment'` + cross-file `linkProject` hook).
+
+> **RCE Defense:** Because `arch.config.json` is committed in target repositories, **all non-built-in external plugins (local paths and npm packages) are blocked by default**. They only load when you explicitly pass `--allow-plugins` (`allowPlugins: true`), and `serve --preview` forcibly disables all external plugins.
+
+---
+
+## Embedding the Viewer in Host Web Apps
+
+The Viewer is zero-build native browser ESM with `data-role` scoping (**zero global HTML `id`s**), supporting multiple independent instances on the same page:
 
 ```js
 import { mountFractalViewer } from 'fractal-arch/viewer';
-// 样式通过 `fractal-arch/viewer/styles.css` 加载
+// Load stylesheet from 'fractal-arch/viewer/styles.css'
 
 const viewer = mountFractalViewer(document.querySelector('#architecture'), {
-  model,
-  theme: 'auto',
+  model, // Exported FractalModel JSON (embedded mode needs no HTTP/SSE)
+  theme: 'auto', // 'light' | 'dark' | 'auto'
   overlay: {
-    title: '本周变更影响',
-    summary: '高亮变更涉及的模块',
+    title: 'PR Impact Overlay',
+    summary: 'Modules touched by current branch',
     highlightedNodeIds: ['mod:api'],
     nodeBadges: { 'mod:api': '4 commits' },
     dimUnmatched: true
   },
   onSelectNode(node) { /* ... */ },
+  onNavigate(nodeId) { /* ... */ },
   async onReadEvidence(request) {
     // request: { kind: 'file', file, line } | { kind: 'sql', target }
     return await readAllowedEvidence(request);
@@ -84,6 +158,22 @@ viewer.fit();
 viewer.toggleFullscreen();
 viewer.destroy();
 ```
+
+---
+
+## Keyboard & Canvas Controls
+
+| Input | Action |
+| :--- | :--- |
+| Right-drag or Middle-drag | Pan canvas |
+| Right-click, blank click, or `Esc` | Clear selection / projection back to overview |
+| Double-click container / blank canvas | Drill into interior / Fit to viewport |
+| Left-drag card, port, edge, or label | Custom layout (click `↺ 重置布局` to reset) |
+| Mouse wheel / `+` / `−` | Zoom |
+| `/` or `Ctrl/Cmd+K` | Search nodes, HTTP routes, and SQL objects |
+| `R` / `F` | Fit view / Toggle fullscreen |
+| `←` / `→` | Step Flow or IOAYN peel depth |
+| `Backspace` | Clear focus or navigate up one level |
 
 ## License
 
