@@ -175,6 +175,25 @@ viewer.destroy();
 | `←` / `→` | 切换 Flow 步骤或 IOAYN 剥洋葱层数 |
 | `Backspace` | 清除焦点或返回上一级 |
 
+## 开发与 CI
+
+运行时保持**零依赖**（Node.js ≥ 20），以下全部仅用于开发：
+
+```sh
+npm install        # 仅安装 devDependencies：eslint、@eslint/js、globals、happy-dom
+npm run lint       # 用 ESLint flat config 检查 CLI、core、scanner、agent、server、viewer 与测试
+npm test           # node:test 测试套件（test/helpers/* 是夹具，不是测试文件）
+npm run dogfood    # 重新扫描本仓库并执行严格架构门禁
+```
+
+`.github/workflows/ci.yml` 会在每次 push / PR 上执行 lint、**Ubuntu + Windows × Node 20/22/24** 全量测试，以及本仓自举模型的架构门禁。
+
+### 跨平台保证
+
+- 所有人工编写的路径（`arch.config.json#modules[].paths`、`#exclude`、`fractal.json#evidenceFiles`）统一为 POSIX 相对路径；Windows 风格的反斜杠路径会被自动归一化，同一份配置在 Windows 与 Linux 上扫描结果一致。
+- `.gitattributes` 固定 LF 行尾，保证两个平台的检出、扫描与 diff 完全一致。
+- 符号链接安全测试只跳过操作系统无法提供的能力（Windows 符号链接权限）；NTFS 目录联接（junction）与其他全部越权检查照常执行。
+
 ## License
 
 [MIT](LICENSE)

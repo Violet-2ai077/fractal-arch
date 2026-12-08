@@ -175,6 +175,25 @@ viewer.destroy();
 | `←` / `→` | Step Flow or IOAYN peel depth |
 | `Backspace` | Clear focus or navigate up one level |
 
+## Development & CI
+
+Runtime stays **zero-dependency** (Node.js ≥ 20); everything below is dev-only tooling:
+
+```sh
+npm install        # devDependencies only: eslint, @eslint/js, globals, happy-dom
+npm run lint       # ESLint flat config over CLI, core, scanner, agent, server, viewer and tests
+npm test           # node:test suite (test/helpers/* are fixtures, not test files)
+npm run dogfood    # re-scan this repository and enforce the strict architecture gate
+```
+
+`.github/workflows/ci.yml` runs lint, the full suite on **Ubuntu + Windows × Node 20/22/24**, and the self-model architecture gate on every push and pull request.
+
+### Cross-platform guarantees
+
+- Every authored path (`arch.config.json#modules[].paths`, `#exclude`, `fractal.json#evidenceFiles`) is POSIX-relative; Windows-style backslash paths are folded automatically, so one config scans identically on Windows and Linux.
+- `.gitattributes` pins LF line endings, so checkouts, scans and diffs agree across platforms.
+- Filesystem-alias security tests only skip the assertions an OS cannot prove (Windows symlink privilege); NTFS directory junctions and every other escape check still run.
+
 ## License
 
 [MIT](LICENSE)
