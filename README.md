@@ -2,14 +2,48 @@
 
 **English** | [中文文档 (README.zh-CN.md)](./README.zh-CN.md)
 
+[![CI](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml/badge.svg)](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-brightgreen)](package.json)
+[![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
+
 **v0.2.0 — Zero-Dependency Agent-Native Architecture Compiler, Evidence Verifier & Interactive Explorer**
 
 `fractal-arch` turns any single repository, monorepo, or multi-repo workspace into a **verifiable, interactive fractal architecture map** with **zero runtime dependencies** (Node.js ≥ 20, zero-build native browser ESM).
 
+![fractal-arch workbench — L0 overview](./docs/assets/workbench-overview.png)
+
+### Why it exists
+
+AI agents can draw a beautiful architecture diagram, but none of them can prove it still matches the code. Pure static analysis has the opposite problem: it sees every import and has no idea what a module *is*. `fractal-arch` splits the work so neither side can lie — and grades every rendered link on one scale:
+
+| Grading | Meaning |
+| :--- | :--- |
+| **FACT** | Backed by a real static edge (import, HTTP route, SQL object) found by `scan` |
+| **INFERENCE** | Authored intent that no static edge proves yet |
+| **DEBT** | Known, deliberately accepted technical debt |
+| **CONFLICT** | Redline violation, or evidence that broke after a refactor |
+
+```mermaid
+flowchart LR
+  C["census<br/>language-agnostic terrain"] --> S["scan<br/>deterministic file facts"]
+  S --> A["agent<br/>context + patch"]
+  A --> G["validate --strict<br/>port conservation + evidence"]
+  G -->|drift, stale evidence| A
+  G --> V["serve<br/>interactive workbench"]
+```
+
+### What you get
+
 - **Deterministic Facts + Agent Semantics**: Separates objective directory terrain (`census`) and static code facts (`scan` → `.arch/facts.json`) from semantic intent (`.arch/fractal.json`), eliminating AI hallucination while avoiding brittle directory-guessing rules.
 - **Fractal Hierarchy (3 or 4 Levels)**: Supports default 3-level trees (`L0 system → L1 modules → L2 internal components/stations`) and optional 4-level domain grouping (`L1 domain`), driven purely by structural role predicates rather than numeric level hardcoding.
-- **IOAYN Tracing & Epistemic Grounding**: Peel inputs forward or trace outputs backward across nested modules (`tracePortPath`), with every link classified as **FACT** (static scan evidence), **INFERENCE** (semantic modeling), **DEBT** (known tech debt), or **CONFLICT** (redline violation / broken evidence).
+- **IOAYN Tracing & Epistemic Grounding**: Peel inputs forward or trace outputs backward across nested modules (`tracePortPath`); every hop is graded, never guessed.
 - **Interactive Workbench & Embeddable Viewer**: Calm Layered Bus SVG canvas, DSM Interaction Matrix, Business Flows, Concept Defense projections, allowlisted source/SQL evidence preview, live debugging even on invalid models, and zero-global-ID multi-instance host embedding.
+
+Drill from L0 into any module and switch to the DSM matrix — every cell is a counted, evidence-backed edge:
+
+![DSM interaction matrix](./docs/assets/matrix-view.png)
 
 ---
 
@@ -28,10 +62,10 @@ Because `fractal-arch` has **zero runtime dependencies**, Node.js ≥ 20 is the 
 npm install -g fractal-arch
 
 # Option 2: Directly from a Git repository URL
-npm install -g git+<REPO_URL>
+npm install -g git+https://github.com/Violet-2ai077/fractal-arch.git
 
 # Option 3: Clone and link locally (no `npm install` needed!)
-git clone <REPO_URL> ~/.local/share/fractal-arch
+git clone https://github.com/Violet-2ai077/fractal-arch.git ~/.local/share/fractal-arch
 cd ~/.local/share/fractal-arch && npm link
 
 # Option 4: Zero-install direct execution (after cloning)

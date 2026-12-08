@@ -2,14 +2,48 @@
 
 [English (README.md)](./README.md) | **中文文档**
 
+[![CI](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml/badge.svg)](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-brightgreen)](package.json)
+[![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
+
 **v0.2.0 — 零运行时依赖的 Agent-Native 架构编译器、证据验证器与交互式浏览器**
 
-`fractal-arch` 是一款专为 **Coding Agent 与人类工程师协同** 设计的分形架构工具，基于 Node.js ≥ 20 与零构建原生浏览器 ESM，**核心包零运行时依赖**，适用于单仓库、Monorepo 以及多子仓 Workspace：
+`fractal-arch` 是一款专为 **Coding Agent 与人类工程师协同** 设计的分形架构工具，基于 Node.js ≥ 20 与零构建原生浏览器 ESM，**核心包零运行时依赖**，适用于单仓库、Monorepo 以及多子仓 Workspace。
+
+![fractal-arch 工作台 — L0 全景](./docs/assets/workbench-overview.png)
+
+### 为什么需要它
+
+AI 能画出很漂亮的架构图，但没有一张能证明它还和代码对得上；纯静态分析恰好相反 —— 它看得见每一条 import，却不知道一个模块到底是什么。`fractal-arch` 把这两件事拆开，让双方都无法说谎，并用同一把尺子给每条连线定级：
+
+| 分级 | 含义 |
+| :--- | :--- |
+| **FACT** | 由 `scan` 真实扫出的静态边（import、HTTP 路由、SQL 对象）支撑 |
+| **INFERENCE** | 人工/Agent 声明的语义意图，暂无静态实证 |
+| **DEBT** | 已知且被显式接受的技术债 |
+| **CONFLICT** | 架构红线冲突，或重构后失效的证据 |
+
+```mermaid
+flowchart LR
+  C["census<br/>语言无关地形普查"] --> S["scan<br/>确定性文件事实"]
+  S --> A["agent<br/>context + patch"]
+  A --> G["validate --strict<br/>端口守恒 + 证据门禁"]
+  G -->|漂移、失效证据| A
+  G --> V["serve<br/>交互式工作台"]
+```
+
+### 它给你什么
 
 - **确定性事实 × Agent 语义合成**：将语言无关的目录地形普查（`census`）、确定性静态扫描（`scan` → `.arch/facts.json`）与语义架构意图（`.arch/fractal.json`）彻底解耦，既杜绝纯 AI 手写架构图的幻觉，又告别固定目录黑名单误判。
 - **灵活的分形层级（3 层 / 4 层）**：默认生成干净的 3 层结构（`L0 system → L1 模块 → L2 内部组件/工站`），超大仓可自由引入 `L1 domain` 域分组形成 4 层；全引擎采用角色与结构谓词，彻底废除数字 `level` 硬编码。
-- **IOAYN 因果追踪与实证分级**：支持从输入端口逐跳剥洋葱或从输出端口逆向溯源（`tracePortPath`）；每条连线严格区分 **FACT**（静态实证）、**INFERENCE**（语义推导）、**DEBT**（治理债）与 **CONFLICT**（架构红线冲突/失效证据）。
+- **IOAYN 因果追踪与实证分级**：支持从输入端口逐跳剥洋葱或从输出端口逆向溯源（`tracePortPath`）；每一跳都有分级，绝不靠猜。
 - **实时排错工作台与可嵌入浏览器**：Calm Layered Bus 画布、DSM 交互矩阵、业务 Flow、概念防线投影、源码/SQL 证据白名单预览；即使模型校验失败也能正常打开排错，支持零全局 `id` 的同页多实例宿主嵌入。
+
+从 L0 下钻到任意模块，再切到 DSM 矩阵 —— 每个格子都是可计数、有实证的边：
+
+![DSM 交互矩阵](./docs/assets/matrix-view.png)
 
 ---
 
@@ -28,10 +62,10 @@
 npm install -g fractal-arch
 
 # 方式 2：直接从 Git 仓库链接安装
-npm install -g git+<仓库URL>
+npm install -g git+https://github.com/Violet-2ai077/fractal-arch.git
 
 # 方式 3：克隆到本地并 link（无需执行 npm install！）
-git clone <仓库URL> ~/.local/share/fractal-arch
+git clone https://github.com/Violet-2ai077/fractal-arch.git ~/.local/share/fractal-arch
 cd ~/.local/share/fractal-arch && npm link
 
 # 方式 4：零安装直接运行（克隆后直接用 node 调用）
