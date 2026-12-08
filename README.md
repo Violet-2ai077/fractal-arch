@@ -1,9 +1,9 @@
 # fractal-arch
 
-**English** | [中文文档 (README.zh-CN.md)](./README.zh-CN.md)
+**English** | [中文文档 (README.zh-CN.md)](https://github.com/Violet-2ai077/fractal-arch/blob/main/README.zh-CN.md)
 
 [![CI](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml/badge.svg)](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Violet-2ai077/fractal-arch/blob/main/LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-brightgreen)](package.json)
 [![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
@@ -12,7 +12,7 @@
 
 `fractal-arch` turns any single repository, monorepo, or multi-repo workspace into a **verifiable, interactive fractal architecture map** with **zero runtime dependencies** (Node.js ≥ 20, zero-build native browser ESM).
 
-![fractal-arch workbench — L0 overview](./docs/assets/workbench-overview.png)
+![fractal-arch workbench — L0 overview](https://raw.githubusercontent.com/Violet-2ai077/fractal-arch/main/docs/assets/workbench-overview.png)
 
 ### Why it exists
 
@@ -43,7 +43,7 @@ flowchart LR
 
 Drill from L0 into any module and switch to the DSM matrix — every cell is a counted, evidence-backed edge:
 
-![DSM interaction matrix](./docs/assets/matrix-view.png)
+![DSM interaction matrix](https://raw.githubusercontent.com/Violet-2ai077/fractal-arch/main/docs/assets/matrix-view.png)
 
 ---
 
@@ -121,8 +121,8 @@ fractal-arch serve .
 
 All architecture state lives in **2 declarative files (commit to Git)** + **1 derived facts file (safe to `.gitignore`)**:
 
-- `.arch/arch.config.json` ([schema](./schemas/arch.config.schema.json)): Physical boundary & governance contract (`modules` with multi-path merging and virtual `store` `paths: []`, safe prefix/glob `exclude`, `forbidden` architecture redlines, optional `plugins`, `truth.ignoreRuntimeFrom`).
-- `.arch/fractal.json` ([schema](./schemas/fractal.schema.json)): Unified fractal tree (`nodes` across L0–L3, boundary ports, links, `flows`, `concepts`, `evidenceFiles`, and L2 leaf `portMappings`).
+- `.arch/arch.config.json` ([schema](https://github.com/Violet-2ai077/fractal-arch/blob/main/schemas/arch.config.schema.json)): Physical boundary & governance contract (`modules` with multi-path merging and virtual `store` `paths: []`, safe prefix/glob `exclude`, `forbidden` architecture redlines, optional `plugins`, `truth.ignoreRuntimeFrom`).
+- `.arch/fractal.json` ([schema](https://github.com/Violet-2ai077/fractal-arch/blob/main/schemas/fractal.schema.json)): Unified fractal tree (`nodes` across L0–L3, boundary ports, links, `flows`, `concepts`, `evidenceFiles`, and L2 leaf `portMappings`).
 - `.arch/facts.json`: Compact derived scan facts (aggregated `fileGraph.edges`, module `graph`, routes, SQL `dbIndex`/`dbEdges`, `diff`, `evidenceStatus`, `unmappedTerritories`). Never forwarded raw to the browser (`publicFractalModel` strips `fileGraph` and machine-local paths).
 
 > **Editor autocomplete & validation (optional).** Both schemas are published at a stable URL, so editors can validate and autocomplete the two committed files. Add one line to the top of `.arch/arch.config.json` (or `.arch/fractal.json`) and VS Code / JetBrains picks it up immediately:

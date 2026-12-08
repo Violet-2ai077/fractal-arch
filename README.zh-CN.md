@@ -1,9 +1,9 @@
 # fractal-arch
 
-[English (README.md)](./README.md) | **中文文档**
+[English (README.md)](https://github.com/Violet-2ai077/fractal-arch/blob/main/README.md) | **中文文档**
 
 [![CI](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml/badge.svg)](https://github.com/Violet-2ai077/fractal-arch/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Violet-2ai077/fractal-arch/blob/main/LICENSE)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2020-brightgreen)](package.json)
 [![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
@@ -12,7 +12,7 @@
 
 `fractal-arch` 是一款专为 **Coding Agent 与人类工程师协同** 设计的分形架构工具，基于 Node.js ≥ 20 与零构建原生浏览器 ESM，**核心包零运行时依赖**，适用于单仓库、Monorepo 以及多子仓 Workspace。
 
-![fractal-arch 工作台 — L0 全景](./docs/assets/workbench-overview.png)
+![fractal-arch 工作台 — L0 全景](https://raw.githubusercontent.com/Violet-2ai077/fractal-arch/main/docs/assets/workbench-overview.png)
 
 ### 为什么需要它
 
@@ -43,7 +43,7 @@ flowchart LR
 
 从 L0 下钻到任意模块，再切到 DSM 矩阵 —— 每个格子都是可计数、有实证的边：
 
-![DSM 交互矩阵](./docs/assets/matrix-view.png)
+![DSM 交互矩阵](https://raw.githubusercontent.com/Violet-2ai077/fractal-arch/main/docs/assets/matrix-view.png)
 
 ---
 
@@ -121,8 +121,8 @@ fractal-arch serve .
 
 所有架构数据收敛为 **2 个声明文件（提交进 Git）** + **1 个派生事实文件（建议加入 `.gitignore`）**：
 
-- `.arch/arch.config.json`（[JSON Schema](./schemas/arch.config.schema.json)）：物理边界与治理契约（`modules` 支持多 `paths` 归并与虚拟 `store` 的 `paths: []`、安全前缀/glob `exclude`、架构红线 `forbidden`、可选 `plugins`、`truth.ignoreRuntimeFrom`）。
-- `.arch/fractal.json`（[JSON Schema](./schemas/fractal.schema.json)）：统一分形语义树（L0–L3 节点、端口、连线、业务 `flows`、横切 `concepts`、`evidenceFiles`、仅位于 L2/L3 叶子的 `portMappings`）。
+- `.arch/arch.config.json`（[JSON Schema](https://github.com/Violet-2ai077/fractal-arch/blob/main/schemas/arch.config.schema.json)）：物理边界与治理契约（`modules` 支持多 `paths` 归并与虚拟 `store` 的 `paths: []`、安全前缀/glob `exclude`、架构红线 `forbidden`、可选 `plugins`、`truth.ignoreRuntimeFrom`）。
+- `.arch/fractal.json`（[JSON Schema](https://github.com/Violet-2ai077/fractal-arch/blob/main/schemas/fractal.schema.json)）：统一分形语义树（L0–L3 节点、端口、连线、业务 `flows`、横切 `concepts`、`evidenceFiles`、仅位于 L2/L3 叶子的 `portMappings`）。
 - `.arch/facts.json`：确定性扫描生成的紧凑事实文件（聚合 `fileGraph.edges`、模块 `graph`、路由/SQL、`diff`、`evidenceStatus`、`unmappedTerritories`）；`publicFractalModel` 与 `export` 会严格剥离 `fileGraph` 和本机绝对路径，绝不泄露给前端。
 
 > **编辑器自动补全与校验（可选）。** 两份 schema 都发布在稳定地址上，编辑器可以直接校验和补全这两个进 Git 的文件。在 `.arch/arch.config.json`（或 `.arch/fractal.json`）顶部加一行，VS Code / JetBrains 立即生效：

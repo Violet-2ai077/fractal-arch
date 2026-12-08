@@ -4,6 +4,15 @@
   "description": "Zero-dependency Agent-Native fractal architecture compiler, evidence verifier, and interactive IOAYN explorer",
   "type": "module",
   "license": "MIT",
+  "author": "Violet",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Violet-2ai077/fractal-arch.git"
+  },
+  "homepage": "https://github.com/Violet-2ai077/fractal-arch#readme",
+  "bugs": {
+    "url": "https://github.com/Violet-2ai077/fractal-arch/issues"
+  },
   "engines": {
     "node": ">=20.0.0"
   },
@@ -37,6 +46,7 @@
     "./types": "./types/index.d.ts"
   },
   "scripts": {
+    "prepublishOnly": "npm run verify",
     "test": "node scripts/run-tests.mjs",
     "lint": "eslint .",
     "verify": "npm run lint && npm test",
@@ -45,6 +55,9 @@
   },
   "keywords": [
     "architecture",
+    "ai-agents",
+    "static-analysis",
+    "zero-dependency",
     "fractal",
     "ioayn",
     "agent-native",
