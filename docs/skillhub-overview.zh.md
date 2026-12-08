@@ -1,7 +1,5 @@
 > **把任意仓库（单仓 / Monorepo / 多仓 Workspace）编译成可验证、可交互的分形架构图** —— 让 AI 写的架构图能被静态扫描证据证实或证伪。
 
-![fractal-arch 工作台 L0 全景](https://fastly.jsdelivr.net/gh/Violet-2ai077/fractal-arch@main/docs/assets/workbench-overview.png)
-
 ## 它解决什么问题
 
 AI 能画出很漂亮的架构图，但没有一张能证明它还和代码对得上；纯静态分析恰好相反 —— 它看得见每一条 import，却不知道一个模块"到底是什么"。
@@ -26,10 +24,6 @@ census（语言无关地形普查）
 | **INFERENCE** | Agent 声明的语义意图，暂无静态实证 |
 | **DEBT** | 已知且被显式接受的技术债 |
 | **CONFLICT** | 架构红线冲突，或重构后失效的证据 |
-
-下钻到模块后可切 DSM 矩阵，每个格子都是可计数的边：
-
-![DSM 交互矩阵](https://fastly.jsdelivr.net/gh/Violet-2ai077/fractal-arch@main/docs/assets/matrix-view.png)
 
 ## 能做什么
 
@@ -58,7 +52,7 @@ skillhub install fractal-arch --namespace user_5c0b7a03 --dir ~/.agents/skills
 ## 推荐给 AI 的安装提示词（比页面自动生成的更精确）
 
 ```
-请安装并验证 SkillHub 技能 @user_5c0b7a03/fractal-arch（fractal-arch 0.2.1）：
+请安装并验证 SkillHub 技能 @user_5c0b7a03/fractal-arch（fractal-arch 0.2.2）：
 1. 安装 CLI：npm install -g fractal-arch（已安装则跳过）
 2. 安装技能：skillhub install fractal-arch --namespace user_5c0b7a03 --dir <你的 skills 目录>
    （Claude Code 用 ~/.claude/skills；Codex / DSH 用 ~/.agents/skills）
