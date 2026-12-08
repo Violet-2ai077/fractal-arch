@@ -1,11 +1,9 @@
 name: Publish
 
-# npm trusted publishing (OIDC) cannot be configured until the package exists, so the
-# very first release is a manual `npm publish`. After that, enable
-#   npmjs.com -> fractal-arch -> Settings -> Trusted publishing
-#   (Publisher: GitHub Actions, Organization: Violet-2ai077, Repository: fractal-arch,
-#    Workflow: publish.yml)
-# and every later release can ship from here with a provenance attestation and no token.
+# npm trusted publishing (OIDC) is configured on the package's npm page
+# (Settings -> Trusted publishing) once the package exists, so the very first release
+# was a manual `npm publish`. Every later release ships from here with a provenance
+# attestation and no long-lived token.
 
 on:
   workflow_dispatch:
@@ -35,4 +33,19 @@ jobs:
           tag="${GITHUB_REF_NAME#v}"
           version="$(node -p "require('./package.json').version")"
           test "$tag" = "$version" || { echo "tag v$tag != package.json $version"; exit 1; }
-      - run: npm publish --provenance --access public
+      # Guard: re-publishing an existing version fails the run, so a tag pushed for an
+      # already-released version (or a manual re-run) becomes a no-op instead of a red CI.
+      - name: Check whether this version is already on npm
+        id: released
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::$name@$version is already published; skipping publish."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publish with provenance
+        if: steps.released.outputs.skip == 'false'
+        run: npm publish --provenance --access public
