@@ -3,6 +3,7 @@ import path from 'node:path';
 import { databaseSummary } from './extractors/sql.mjs';
 import { runExtractors, runPluginProjectLinks } from './plugin-loader.mjs';
 import { ENV_AND_CACHE_DIRS, SOURCE_EXT_RE } from './census.mjs';
+import { toPosixPath } from '../core/schema.mjs';
 
 const ARTIFACT_RE = /(?:\.min\.js|\.(?:py[co]|whl|zip|png|jpe?g|docx?|pdf|map|jar|wasm|exe|dll|so|dylib|class|tar|gz|tgz|otf|ttf|woff2?|eot|gguf|bin|pt|pth|onnx|safetensors|db|sqlite3?|parquet|h5|pkl|npy|npz|bz2|xz|7z|rar|dmg|iso|mp4|mp3|wav|avi|mov|webp|ico|gif|bmp|tiff))$/i;
 
@@ -28,7 +29,7 @@ export function compileExcludeMatcher(excludeList = []) {
   for (const item of excludeList ?? []) {
     const raw = typeof item === 'string' ? item : item?.path;
     if (typeof raw !== 'string') continue;
-    const cleaned = raw.trim().replace(/^\.\//, '').replace(/\/+$/, '');
+    const cleaned = toPosixPath(raw).replace(/^\.\//, '').replace(/\/+$/, '');
     if (!cleaned || cleaned.includes('\0')) continue;
     if (cleaned.includes('*')) {
       const segments = cleaned.split('/').filter(Boolean);
@@ -594,7 +595,7 @@ export function computeEvidenceStatus({ spec = {}, dirty = [], added = [], renam
   // Inherit moduleId from parent module container for internal nodes without explicit moduleId.
   const parentModule = new Map();
   const specNodes = spec.nodes ?? {};
-  for (const [id, node] of Object.entries(specNodes)) {
+  for (const node of Object.values(specNodes)) {
     if (node.moduleId && node.role !== 'station' && node.role !== 'component') {
       for (const childId of node.children ?? []) parentModule.set(childId, node.moduleId);
     }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { isUtf8 } from 'node:buffer';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { SCHEMA_VERSION } from '../core/schema.mjs';
+import { SCHEMA_VERSION, toPosixPath } from '../core/schema.mjs';
 import { scaffoldConfig, scaffoldFractalSpec } from '../core/scaffold.mjs';
 import {
   DOC_AND_META_DIRS,
@@ -28,6 +28,7 @@ const sortedEntries = dir => fs.readdirSync(dir, { withFileTypes: true }).sort((
 const readJson = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const under = (file, dir) => dir === '.' || file === dir || file.startsWith(dir + '/');
 const safePath = file => typeof file === 'string' && file.length > 0 && !/^[\\/]|[\\:\0]/.test(file) && !file.split('/').includes('..');
+const TOOLING_CONFIG_RE = /^(?:\..*|.*\.config\.[cm]?[jt]s)$/i;
 
 function hasSourceFiles(dirEntry) {
   return Object.keys(dirEntry.extHistogram ?? {}).some(ext => ext !== '(no-ext)' && ext !== '.d.ts' && SOURCE_EXT_RE.test('x' + ext));
@@ -36,7 +37,8 @@ function hasSourceFiles(dirEntry) {
 function checkModules(root, config) {
   const ids = new Set();
   return (config.modules ?? []).map(module => {
-    const rawPaths = module.paths ?? (module.path !== undefined ? [module.path] : []);
+    const declaredPaths = module.paths ?? (module.path !== undefined ? [module.path] : []);
+    const rawPaths = Array.isArray(declaredPaths) ? declaredPaths.map(toPosixPath) : declaredPaths;
     if (typeof module.id !== 'string' || !module.id || ids.has(module.id)) {
       throw new Error('Expected unique module ids');
     }
@@ -161,8 +163,9 @@ export function discoverProject(projectRoot = '.', options = {}) {
     }
 
     // Include root '.' if no modules found, or root contains direct loose source files without subrepo/src expansion.
+    // Tooling manifests (eslint.config.js, vite.config.ts, any dotfile) are repository metadata, not entry points.
     const rootDirectSources = fs.readdirSync(root, { withFileTypes: true })
-      .some(entry => entry.isFile() && SOURCE_EXT_RE.test(entry.name));
+      .some(entry => entry.isFile() && !TOOLING_CONFIG_RE.test(entry.name) && SOURCE_EXT_RE.test(entry.name));
     if (!modulePaths.length || (rootDirectSources && !activeDepth1.some(d => d.isGitRepo))) {
       if (!modulePaths.includes('.')) modulePaths.push('.');
     }

@@ -406,3 +406,23 @@ test('Schema v2 evidence status tracks broken evidence, uncovered added files, a
   const apiStale = model.validation.warnings.filter(w => w.code === 'stale_evidence' && w.moduleId === 'api');
   assert.equal(apiStale.length, 1, 'stale_evidence must not be duplicated for the same broken child');
 });
+
+test('windows-style backslash paths in authored config normalize to the same POSIX module graph', async t => {
+  const { root, put } = fixture(t);
+  put('src/core/a.ts', 'export const a = 1;');
+  put('src/cli/b.ts', 'import { a } from "../core/a.js";\nexport const b = a;');
+  put('.arch/arch.config.json', JSON.stringify({
+    schemaVersion: 2,
+    projectName: 'backslash-probe',
+    rootId: 'system',
+    modules: [
+      { id: 'core', paths: ['src\\core'] },
+      { id: 'cli', paths: ['src\\cli'] },
+    ],
+    exclude: [{ path: 'src\\core\\legacy', reason: 'vendored snapshot' }],
+    forbidden: [],
+  }));
+  const { graph } = await scanProject(root, { archDir: '.arch' });
+  assert.deepEqual(graph.nodes.map(node => [node.id, node.files]).sort(), [['cli', ['src/cli/b.ts']], ['core', ['src/core/a.ts']]]);
+  assert.deepEqual(graph.edges.map(edge => [edge.from, edge.to]), [['cli', 'core']]);
+});

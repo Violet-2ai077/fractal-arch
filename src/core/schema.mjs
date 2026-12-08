@@ -22,6 +22,13 @@ export const isInternalRole = role => role === 'station' || role === 'component'
 export const isInternalNode = node => Boolean(node && isInternalRole(node.role));
 export const isModuleContainer = node => Boolean(node?.moduleId && !isInternalRole(node.role));
 
+/**
+ * Authored repository paths (arch.config.json modules/exclude, fractal.json evidenceFiles) are
+ * always POSIX-relative. Windows users routinely paste native paths with backslashes, so fold
+ * them to one representation before validation instead of failing with a cryptic schema error.
+ */
+export const toPosixPath = value => String(value ?? '').trim().replace(/\\/g, '/');
+
 export const unique = values => [...new Set(values)];
 export const byKey = (values, key) => [...new Map(values.map(value => [key(value), value])).values()];
 export const edgeId = (from, to) => from + '->' + to;

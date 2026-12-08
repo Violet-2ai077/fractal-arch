@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import test from 'node:test';
 import { scanProject } from '../src/scanner/index.mjs';
 import { compileFractalModel } from '../src/core/model.mjs';
@@ -90,7 +90,8 @@ test('optional Tree-sitter plugin extracts Go and Rust cross-module FACT edges w
   put('crates/cli/src/main.rs', 'use calc_engine::compute;\npub fn run() { compute(); }\n');
 
   // Wrapper plugin invoking createTreeSitterPlugin with injected mockParserFactory
-  const pluginEntry = fileURLToPath(new URL('../examples/tree-sitter-plugin/index.mjs', import.meta.url));
+  // A Windows absolute path parses as the "e:" URL scheme inside an ESM specifier, so a real file URL is required.
+  const pluginEntry = pathToFileURL(fileURLToPath(new URL('../examples/tree-sitter-plugin/index.mjs', import.meta.url))).href;
   put('local-plugin.mjs', `
 import { createTreeSitterPlugin } from ${JSON.stringify(pluginEntry)};
 const mockParserFactory = ${mockParserFactory.toString()};

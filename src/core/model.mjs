@@ -6,6 +6,7 @@ export {
   isInternalNode,
   isModuleContainer,
   isOverbroadEdgePattern,
+  toPosixPath,
   withDatabase,
 } from './schema.mjs';
 export { compileFractalModel, loadFractalModel } from './compile.mjs';

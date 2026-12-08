@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { edgeId, withDatabase } from './schema.mjs';
+import { edgeId, toPosixPath, withDatabase } from './schema.mjs';
 
 function evidencePath(file) {
-  if (typeof file !== 'string' || !file || path.isAbsolute(file) || /[\\:\0]/.test(file) ||
-      file.split('/').includes('..')) return null;
-  return path.posix.normalize(file).replace(/\/$/, '');
+  if (typeof file !== 'string' || !file) return null;
+  const normalized = toPosixPath(file);
+  if (path.isAbsolute(normalized) || /[:\0]/.test(normalized) || normalized.split('/').includes('..')) return null;
+  return path.posix.normalize(normalized).replace(/\/$/, '');
 }
 
 const safeEvidence = relative => relative && relative.split('/').every(part =>

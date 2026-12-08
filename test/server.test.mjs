@@ -6,6 +6,7 @@ import path from 'node:path';
 import { EventEmitter, once } from 'node:events';
 import { createFractalServer } from '../src/server/index.mjs';
 import { scanProject } from '../src/scanner/index.mjs';
+import { trySymlink } from './helpers/platform.mjs';
 
 async function fixture(t, options = {}) {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'fractal-http-'));
@@ -68,7 +69,7 @@ test('evidence distinguishes invalid parameters from denied paths and drops unav
   const { server, projectRoot, archDir, directory } = await fixture(t);
   const factsFile = path.join(archDir, 'facts.json'), facts = JSON.parse(fs.readFileSync(factsFile));
   fs.writeFileSync(path.join(directory, 'outside.sql'), 'outside');
-  fs.symlinkSync(path.join(directory, 'outside.sql'), path.join(projectRoot, 'alias.sql'));
+  const aliased = trySymlink(path.join(directory, 'outside.sql'), path.join(projectRoot, 'alias.sql'));
   facts.graph.dbEdges.find(e => e.to === 'ledger').samplesByKind.write = [
     { file: 'alias.sql', line: 1, operation: 'write' }, { file: 'private.pem', line: 1, operation: 'write' },
   ];
@@ -76,7 +77,10 @@ test('evidence distinguishes invalid parameters from denied paths and drops unav
   const get = url => request(server, url);
   const ev = '/api/evidence?file=';
   assert.equal(JSON.parse((await get(ev + 'schema.sql&line=2&radius=0')).body).content, 'INSERT INTO ledger VALUES (1);');
-  for (const suffix of ['alias.sql', 'private.pem', '..%2Foutside.sql', '%2Ftmp%2Foutside.sql']) {
+  const denied = ['private.pem', '..%2Foutside.sql', '%2Ftmp%2Foutside.sql'];
+  if (aliased) denied.push('alias.sql');
+  else t.diagnostic('symlink privilege unavailable; skipping aliased SQL sample assertion');
+  for (const suffix of denied) {
     assert.equal((await get(ev + suffix)).status, 403);
   }
   for (const url of [ev, ev + 'schema.sql&line=0', ev + 'schema.sql&radius=x', '/api/sql-evidence']) {

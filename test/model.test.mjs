@@ -13,6 +13,7 @@ import {
   readEvidenceSnippet,
   tracePortPath,
 } from '../src/core/model.mjs';
+import { tempDir, trySymlink } from './helpers/platform.mjs';
 
 const port = (id, label = id, medium = 'contract') => ({ id, medium, label });
 const link = (id, fromNode, fromPort, toNode, toPort, extra = {}) => ({
@@ -133,8 +134,7 @@ test('schema JSON files are valid and declare Schema v2 roles including domain',
 });
 
 test('loader reads Schema v2 facts.json + arch.config.json + fractal.json cleanly', t => {
-  const temporary = fs.mkdtempSync('/tmp/fractal-loader-');
-  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const temporary = tempDir(t, 'fractal-loader-');
   const { spec, config } = fixture3Layer();
   const facts = {
     schemaVersion: 2,
@@ -404,17 +404,21 @@ test('a large container warns about eight children and identifies isolated proce
 });
 
 test('evidence reader rejects traversal, absolute paths and external symlinks including sibling paths', t => {
-  const temporary = fs.mkdtempSync('/tmp/fractal-traversal-');
-  t.after(() => fs.rmSync(temporary, { recursive: true, force: true }));
+  const temporary = tempDir(t, 'fractal-traversal-');
   const root = path.join(temporary, 'repo');
   const sibling = path.join(temporary, 'repo-other');
   fs.mkdirSync(root);
   fs.mkdirSync(sibling);
   const external = path.join(sibling, 'external.txt');
   fs.writeFileSync(external, 'outside');
-  fs.symlinkSync(external, path.join(root, 'escape.txt'));
-  fs.symlinkSync(sibling, path.join(root, 'escape'));
-  for (const file of ['../repo-other/external.txt', external, 'escape.txt', 'escape/external.txt', '..\\secret']) {
+  for (const file of ['../repo-other/external.txt', external, '..\\secret']) {
+    assert.throws(() => readEvidenceSnippet(root, file), /证据路径必须位于仓库内/);
+  }
+  const fileAlias = trySymlink(external, path.join(root, 'escape.txt'));
+  const dirAlias = trySymlink(sibling, path.join(root, 'escape'), 'junction');
+  const aliased = [...(fileAlias ? ['escape.txt'] : []), ...(dirAlias ? ['escape/external.txt'] : [])];
+  if (!aliased.length) t.diagnostic('symlink privilege unavailable; skipping filesystem alias escape assertions');
+  for (const file of aliased) {
     assert.throws(() => readEvidenceSnippet(root, file), /证据路径必须位于仓库内/);
   }
 });
@@ -639,13 +643,12 @@ test('a cycle is bounded by visited port pairs and store leaves stop without a d
 });
 
 test('evidence allowlist limits exact and directory paths without following unauthorized aliases', t => {
-  const root = fs.mkdtempSync('/tmp/fractal-allowlist-');
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const root = tempDir(t, 'fractal-allowlist-');
   fs.mkdirSync(path.join(root, 'evidence/nested'), { recursive: true });
   for (const file of ['ordinary.txt', 'evidence/source.mjs', 'evidence/nested/unsafe.txt', 'evidence/.env.local', 'evidence/identity.pem']) {
     fs.writeFileSync(path.join(root, file), 'fixture');
   }
-  fs.symlinkSync('../ordinary.txt', path.join(root, 'evidence/alias.txt'));
+  const aliased = trySymlink('../ordinary.txt', path.join(root, 'evidence/alias.txt'));
   const input = fixture4Layer();
   input.spec.nodes['st:widget:work'].evidenceFiles = ['evidence/'];
   const snapshot = compileFractalModel(input);
@@ -653,8 +656,11 @@ test('evidence allowlist limits exact and directory paths without following unau
   const read = file => readEvidenceSnippet(root, file, 1, 2, allowlist);
   assert.deepEqual(read('evidence').entries, ['source.mjs']);
   assert.equal(read('evidence/source.mjs').content, 'fixture');
-  for (const file of ['ordinary.txt', 'evidence/nested', 'evidence/nested/unsafe.txt',
-    'evidence/.env.local', 'evidence/identity.pem', 'evidence/alias.txt']) {
+  const denied = ['ordinary.txt', 'evidence/nested', 'evidence/nested/unsafe.txt',
+    'evidence/.env.local', 'evidence/identity.pem'];
+  if (aliased) denied.push('evidence/alias.txt');
+  else t.diagnostic('symlink privilege unavailable; skipping aliased evidence assertion');
+  for (const file of denied) {
     assert.throws(() => read(file), { status: 403, message: '该文件不在架构证据清单中' });
   }
 });
