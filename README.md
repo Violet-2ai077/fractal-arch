@@ -9,7 +9,7 @@
 [![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
 
-**v0.2.1 — Zero-Dependency Agent-Native Architecture Compiler, Evidence Verifier & Interactive Explorer**
+**v0.2.2 — Zero-Dependency Agent-Native Architecture Compiler, Evidence Verifier & Interactive Explorer**
 
 `fractal-arch` turns any single repository, monorepo, or multi-repo workspace into a **verifiable, interactive fractal architecture map** with **zero runtime dependencies** (Node.js ≥ 20, zero-build native browser ESM).
 
