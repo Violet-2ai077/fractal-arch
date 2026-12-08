@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" fill="none">
+  <defs>
+    <!-- Deep architectural slate backdrop -->
+    <linearGradient id="fa-bg" x1="20" y1="8" x2="108" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#192330"/>
+      <stop offset="100%" stop-color="#0E151F"/>
+    </linearGradient>
+
+    <!-- Subtle bezel rim highlight -->
+    <linearGradient id="fa-rim" x1="64" y1="6" x2="64" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A5F78"/>
+      <stop offset="50%" stop-color="#263445"/>
+      <stop offset="100%" stop-color="#18222F"/>
+    </linearGradient>
+
+    <!-- Cobalt fractal frame gradient -->
+    <linearGradient id="fa-blue" x1="64" y1="26" x2="64" y2="102" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="50%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+
+    <!-- Left input bus (Teal -> Cyan) -->
+    <linearGradient id="fa-bus-in" x1="18" y1="64" x2="53" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+
+    <!-- Right output bus (Blue -> Indigo) -->
+    <linearGradient id="fa-bus-out" x1="75" y1="64" x2="110" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+
+    <!-- Verified core diamond gradient -->
+    <linearGradient id="fa-core" x1="56" y1="54" x2="72" y2="74" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#93C5FD"/>
+      <stop offset="45%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
+    </linearGradient>
+
+    <!-- Soft ambient port & core glows -->
+    <radialGradient id="fa-glow-in" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fa-glow-out" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#818CF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fa-glow-core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Outer squircle shell -->
+  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#fa-bg)" stroke="#090D14" stroke-width="2"/>
+  <rect x="8" y="8" width="112" height="112" rx="26" stroke="url(#fa-rim)" stroke-width="1.5"/>
+
+  <!-- Subtle radial ambient glows -->
+  <circle cx="24" cy="64" r="16" fill="url(#fa-glow-in)"/>
+  <circle cx="104" cy="64" r="16" fill="url(#fa-glow-out)"/>
+  <circle cx="64" cy="64" r="18" fill="url(#fa-glow-core)"/>
+
+  <!-- L0 Outer Stepped Fractal Boundary -->
+  <g stroke="url(#fa-blue)" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M 35 55 V 34 H 49 V 29 H 79 V 34 H 93 V 55"/>
+    <path d="M 35 73 V 94 H 49 V 99 H 79 V 94 H 93 V 73"/>
+  </g>
+
+  <!-- L1 Middle Stepped Fractal Module -->
+  <g stroke="url(#fa-blue)" stroke-width="2.75" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M 43.5 56 V 42.5 H 53 V 38.5 H 75 V 42.5 H 84.5 V 56"/>
+    <path d="M 43.5 72 V 85.5 H 53 V 89.5 H 75 V 85.5 H 84.5 V 72"/>
+  </g>
+
+  <!-- L2 Inner Fractal Chamber -->
+  <g stroke="url(#fa-blue)" stroke-width="2.5" stroke-linecap="square" stroke-linejoin="miter">
+    <path d="M 52 57.5 V 49.5 H 76 V 57.5"/>
+    <path d="M 52 70.5 V 78.5 H 76 V 70.5"/>
+  </g>
+
+  <!-- Port-Conserving Orthogonal Bus (Input Teal -> Core -> Output Indigo) -->
+  <line x1="29.5" y1="64" x2="52" y2="64" stroke="url(#fa-bus-in)" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="24" cy="64" r="5.5" fill="#0E151F" stroke="#2DD4BF" stroke-width="2.8"/>
+
+  <line x1="76" y1="64" x2="98.5" y2="64" stroke="url(#fa-bus-out)" stroke-width="2.8" stroke-linecap="round"/>
+  <circle cx="104" cy="64" r="5.5" fill="#0E151F" stroke="#818CF8" stroke-width="2.8"/>
+
+  <!-- Verified Core Diamond (FACT center) -->
+  <polygon points="64,54.5 73.5,64 64,73.5 54.5,64" fill="url(#fa-core)" stroke="#93C5FD" stroke-opacity="0.7" stroke-width="1"/>
+  <polygon points="64,54.5 64,64 54.5,64" fill="#BFDBFE" fill-opacity="0.35"/>
+  <polygon points="64,58.5 69.5,64 64,69.5 58.5,64" fill="#E0E7FF" fill-opacity="0.28"/>
+</svg>
