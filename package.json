@@ -43,6 +43,7 @@
     "./viewer": "./src/viewer/embed.js",
     "./viewer/styles.css": "./src/viewer/styles.css",
     "./schemas/*": "./schemas/*.json",
+    "./package.json": "./package.json",
     "./types": "./types/index.d.ts"
   },
   "scripts": {

@@ -57,7 +57,7 @@ flowchart LR
 ### 2.1 层级语义解耦（彻底根治 `node.level` 硬编码冲突）
 
 > [!CAUTION]
-> 现有代码（[model.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/core/model.mjs#L651-L738)、[embed.js](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/viewer/embed.js#L842)）残留了旧 4 层模型（L0 系统 → L1 域 → L2 模块 → L3 工站）的 `node.level === 2` 硬编码判断。
+> 现有代码（[model.mjs](../src/core/model.mjs)、[embed.js](../src/viewer/embed.js)）残留了旧 4 层模型（L0 系统 → L1 域 → L2 模块 → L3 工站）的 `node.level === 2` 硬编码判断。
 
 **v2 统一层级与角色语义规则：**
 - **允许最大 4 层（`0 <= level <= 3`）**：默认脚手架产出干净的 **3 层**（L0 `system` → L1 模块容器 → L2 内部 `component/station`）；超大仓允许人工或 Agent 引入可选的 **中间域分组层**（`role: 'domain'`，L0 `system` → L1 `domain` → L2 模块容器 → L3 `station/component`）。
@@ -223,7 +223,7 @@ sequenceDiagram
 
 ### 3.1 Step 0：`fractal-arch census --json`（语言无关地形 X 光）
 
-- **复用沙盒安全的 `runGit` 封装**：抽出公共 `runGit(dir, args)`（保留现有 [git-status.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/scanner/git-status.mjs#L6-L22) 的 `EPERM` 临时文件回退逻辑），供 `census` 与 `git-status` 共用。
+- **复用沙盒安全的 `runGit` 封装**：抽出公共 `runGit(dir, args)`（保留现有 [git-status.mjs](../src/scanner/git-status.mjs) 的 `EPERM` 临时文件回退逻辑），供 `census` 与 `git-status` 共用。
 - **准确的 `gitIgnored` 信号获取**：
   - 在 Git 仓库（含嵌套子仓）中，先浅层枚举目录条目，通过 `git check-ignore --stdin -z` 标记被 `.gitignore` 忽略的目录（输出 `gitIgnored: true` 且**不再深入遍历其内部**）；
   - 对未被忽略的目录使用 `git ls-files --cached --others --exclude-standard -z` 精确区分受追踪文件数与未追踪文件数。
@@ -235,9 +235,9 @@ sequenceDiagram
 ### 3.2 真实 L2 脚手架与 IOAYN `portMappings` 正确设计
 
 > [!IMPORTANT]
-> [layout.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/core/layout.mjs#L455-L471) 中 `tracePortPath` 的行为是：**若节点声明了 `portMappings`，直接短路不再遍历其内部 `links`；若叶子节点没有 `links` 且多于 1 进 1 出、又缺 `portMappings`，则会止步。**
+> [layout.mjs](../src/core/layout.mjs) 中 `tracePortPath` 的行为是：**若节点声明了 `portMappings`，直接短路不再遍历其内部 `links`；若叶子节点没有 `links` 且多于 1 进 1 出、又缺 `portMappings`，则会止步。**
 
-因此 [scaffold.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/core/scaffold.mjs) 重构必须严格遵守以下规则：
+因此 [scaffold.mjs](../src/core/scaffold.mjs) 重构必须严格遵守以下规则：
 
 1. **L1 模块容器严禁写入静态 `portMappings`**：模块容器拥有真实的 L2 `children` 与内部 `links`，`tracePortPath` 会动态递归遍历其内部连线，绝不会在 Agent 修改 L2 连线后产生静默脏路由。
 2. **仅为 L2 叶子聚类节点生成推导 `portMappings`**：
@@ -271,7 +271,7 @@ sequenceDiagram
 ### 4.1 统一插件契约与异步 API
 
 > [!WARNING]
-> **API 破坏性变更说明（v0.2.0）**：引入 ESM 动态插件加载与 `Promise<FileFacts>` 后，`scanProject()` 将从同步改为 **`async function scanProject(...)`**。同步更新所有调用方：[bin/fractal-arch.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/bin/fractal-arch.mjs)、[src/server/index.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/server/index.mjs)（Worker 线程）及全部测试文件。
+> **API 破坏性变更说明（v0.2.0）**：引入 ESM 动态插件加载与 `Promise<FileFacts>` 后，`scanProject()` 将从同步改为 **`async function scanProject(...)`**。同步更新所有调用方：[bin/fractal-arch.mjs](../bin/fractal-arch.mjs)、[src/server/index.mjs](../src/server/index.mjs)（Worker 线程）及全部测试文件。
 
 ```ts
 export interface ExtractorPlugin {
@@ -413,10 +413,10 @@ fractal-arch/
 
 | 模块 | 问题 | 治本方案 |
 | :--- | :--- | :--- |
-| [server/index.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/server/index.mjs) | `!model.validation.ok` 抛 503；热更新静默吞错；反代 HTTPS 误杀 403；静态白名单漏新 ESM 文件 | 允许返回校验失败模型并透传错误；JSON 损坏时保留旧缓存并通过默认 SSE `data` 通道发送 `{ type: 'parse-error', message }`（**绝不使用浏览器保留的 `event: error`**）；Origin 校验兼容 `https://` 与 `X-Forwarded-Proto`；同步放行 `/viewer/*.js` 拆出的全部原生 ESM 模块 |
-| [layout.mjs](file:///home/scc/Systemsmith/self-authored/fractal-arch/src/core/layout.mjs) | 遇到 `dangling_child` / `dangling_link` 白屏崩溃；A\* `open.sort()` + `O(\|used\|)` 线性扫描卡顿；非 layered 永不换行 | 容错过滤缺失的 `child`/端点；A\* 采用**二叉最小堆 + `used` 横纵坐标空间分桶 + 最大扩展步数熔断兜底**；拖拽期轻量连线预览，松手后精算；非 layered 按 3–4 列自动折行；删除硬编码中文段落切分词 |
+| [server/index.mjs](../src/server/index.mjs) | `!model.validation.ok` 抛 503；热更新静默吞错；反代 HTTPS 误杀 403；静态白名单漏新 ESM 文件 | 允许返回校验失败模型并透传错误；JSON 损坏时保留旧缓存并通过默认 SSE `data` 通道发送 `{ type: 'parse-error', message }`（**绝不使用浏览器保留的 `event: error`**）；Origin 校验兼容 `https://` 与 `X-Forwarded-Proto`；同步放行 `/viewer/*.js` 拆出的全部原生 ESM 模块 |
+| [layout.mjs](../src/core/layout.mjs) | 遇到 `dangling_child` / `dangling_link` 白屏崩溃；A\* `open.sort()` + `O(\|used\|)` 线性扫描卡顿；非 layered 永不换行 | 容错过滤缺失的 `child`/端点；A\* 采用**二叉最小堆 + `used` 横纵坐标空间分桶 + 最大扩展步数熔断兜底**；拖拽期轻量连线预览，松手后精算；非 layered 按 3–4 列自动折行；删除硬编码中文段落切分词 |
 | `src/viewer/*` | 遇到 `invalid_root` 抛异常白屏；Truth 面板残留旧 `delta` 区块；全局 DOM `id` 与宿主冲突；连线媒介缺色与暗色不同步；`overlay.nodeBadges` 与 `进入内部` 重叠；外部 SQL 搜索点击无效；初始焦点快捷键失效 | `invalid_root` 降级仅渲染头部与 Truth 排错抽屉（M2 先行落地，M3 迁出）；Truth 面板移除旧 `delta` 区块，改为展示 `facts.diff` 与 `unmappedTerritories`；全部全局 `id` 改为 `data-role`；补全 `import/queue/database/shared-db` 配色并全部改用 CSS 变量；`styles.css` 纳入 `domain` 角色；`overlay-badge` 独立槽位防重叠；`nodeId: null` 的 DB 搜索项直开 SQL 证据；独立模式快捷键挂 `window`（嵌入模式限 `root`） |
-| [package.json](file:///home/scc/Systemsmith/self-authored/fractal-arch/package.json) | 缺少 `./viewer/styles.css` 导出、`"files"` 与 `.d.ts`；前端零测试 | 补齐 exports（含 `./viewer/styles.css`、`./schemas/*`、`./types`）、`"files"` 字段与 `types/index.d.ts`；仅在 `devDependencies` 引入 `happy-dom` 运行 `test/viewer.test.mjs`（核心零运行时依赖不变） |
+| [package.json](../package.json) | 缺少 `./viewer/styles.css` 导出、`"files"` 与 `.d.ts`；前端零测试 | 补齐 exports（含 `./viewer/styles.css`、`./schemas/*`、`./types`）、`"files"` 字段与 `types/index.d.ts`；仅在 `devDependencies` 引入 `happy-dom` 运行 `test/viewer.test.mjs`（核心零运行时依赖不变） |
 
 ---
 
