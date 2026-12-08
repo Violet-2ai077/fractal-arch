@@ -680,115 +680,35 @@
         }
       ],
       "children": [
-        "comp:core:model",
         "comp:core:schema",
         "comp:core:compile",
-        "comp:core:cognition",
-        "comp:core:concepts",
         "comp:core:epistemic",
-        "comp:core:other"
+        "comp:core:evidence",
+        "comp:core:validate",
+        "comp:core:scaffold",
+        "comp:core:layout"
       ],
       "links": [
         {
           "id": "int:0",
+          "label": "分形树编译与统一公开入口 → Schema v2 契约与角色谓词",
+          "medium": "import",
+          "kind": "primary",
           "from": {
-            "node": "comp:core:cognition",
+            "node": "comp:core:compile",
             "port": "out:to:schema:import"
           },
           "to": {
             "node": "comp:core:schema",
-            "port": "in:from:cognition:import"
+            "port": "in:from:compile:import"
           },
-          "label": "cognition → schema",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
           "id": "int:1",
-          "from": {
-            "node": "comp:core:compile",
-            "port": "out:to:cognition:import"
-          },
-          "to": {
-            "node": "comp:core:cognition",
-            "port": "in:from:compile:import"
-          },
-          "label": "compile → cognition",
+          "label": "实证归因、认知缺口与概念防线 → Schema v2 契约与角色谓词",
           "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:2",
-          "from": {
-            "node": "comp:core:compile",
-            "port": "out:to:concepts:import"
-          },
-          "to": {
-            "node": "comp:core:concepts",
-            "port": "in:from:compile:import"
-          },
-          "label": "compile → concepts",
-          "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:3",
-          "from": {
-            "node": "comp:core:compile",
-            "port": "out:to:epistemic:import"
-          },
-          "to": {
-            "node": "comp:core:epistemic",
-            "port": "in:from:compile:import"
-          },
-          "label": "compile → epistemic",
-          "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:4",
-          "from": {
-            "node": "comp:core:compile",
-            "port": "out:to:other:import"
-          },
-          "to": {
-            "node": "comp:core:other",
-            "port": "in:from:compile:import"
-          },
-          "label": "compile → other",
-          "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:5",
-          "from": {
-            "node": "comp:core:compile",
-            "port": "out:to:schema:import"
-          },
-          "to": {
-            "node": "comp:core:schema",
-            "port": "in:from:compile:import"
-          },
-          "label": "compile → schema",
-          "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:6",
-          "from": {
-            "node": "comp:core:concepts",
-            "port": "out:to:schema:import"
-          },
-          "to": {
-            "node": "comp:core:schema",
-            "port": "in:from:concepts:import"
-          },
-          "label": "concepts → schema",
-          "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:7",
+          "kind": "primary",
           "from": {
             "node": "comp:core:epistemic",
             "port": "out:to:schema:import"
@@ -797,219 +717,247 @@
             "node": "comp:core:schema",
             "port": "in:from:epistemic:import"
           },
-          "label": "epistemic → schema",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "int:8",
+          "id": "int:2",
+          "label": "证据白名单与安全片段读取 → Schema v2 契约与角色谓词",
+          "medium": "import",
+          "kind": "primary",
           "from": {
-            "node": "comp:core:model",
-            "port": "out:to:cognition:import"
+            "node": "comp:core:evidence",
+            "port": "out:to:schema:import"
           },
           "to": {
-            "node": "comp:core:cognition",
-            "port": "in:from:model:import"
+            "node": "comp:core:schema",
+            "port": "in:from:evidence:import"
           },
-          "label": "model → cognition",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "int:9",
+          "id": "int:3",
+          "label": "事实驱动的 L2 脚手架 → Schema v2 契约与角色谓词",
+          "medium": "import",
+          "kind": "primary",
           "from": {
-            "node": "comp:core:model",
-            "port": "out:to:compile:import"
+            "node": "comp:core:scaffold",
+            "port": "out:to:schema:import"
           },
           "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:scaffold:import"
+          },
+          "coveredEdges": []
+        },
+        {
+          "id": "int:4",
+          "label": "端口守恒与反幻觉门禁 → Schema v2 契约与角色谓词",
+          "medium": "import",
+          "kind": "primary",
+          "from": {
+            "node": "comp:core:validate",
+            "port": "out:to:schema:import"
+          },
+          "to": {
+            "node": "comp:core:schema",
+            "port": "in:from:validate:import"
+          },
+          "coveredEdges": []
+        },
+        {
+          "id": "int:5",
+          "label": "分形树编译与统一公开入口 → 实证归因、认知缺口与概念防线",
+          "medium": "import",
+          "kind": "primary",
+          "from": {
             "node": "comp:core:compile",
-            "port": "in:from:model:import"
-          },
-          "label": "model → compile",
-          "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:10",
-          "from": {
-            "node": "comp:core:model",
-            "port": "out:to:concepts:import"
-          },
-          "to": {
-            "node": "comp:core:concepts",
-            "port": "in:from:model:import"
-          },
-          "label": "model → concepts",
-          "medium": "import",
-          "kind": "primary"
-        },
-        {
-          "id": "int:11",
-          "from": {
-            "node": "comp:core:model",
             "port": "out:to:epistemic:import"
           },
           "to": {
             "node": "comp:core:epistemic",
-            "port": "in:from:model:import"
+            "port": "in:from:compile:import"
           },
-          "label": "model → epistemic",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "int:12",
+          "id": "int:6",
+          "label": "分形树编译与统一公开入口 → 证据白名单与安全片段读取",
+          "medium": "import",
+          "kind": "primary",
           "from": {
-            "node": "comp:core:model",
-            "port": "out:to:other:import"
+            "node": "comp:core:compile",
+            "port": "out:to:evidence:import"
           },
           "to": {
-            "node": "comp:core:other",
-            "port": "in:from:model:import"
+            "node": "comp:core:evidence",
+            "port": "in:from:compile:import"
           },
-          "label": "model → other",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "int:13",
+          "id": "int:7",
+          "label": "分形树编译与统一公开入口 → 端口守恒与反幻觉门禁",
+          "medium": "import",
+          "kind": "primary",
           "from": {
-            "node": "comp:core:model",
-            "port": "out:to:schema:import"
+            "node": "comp:core:compile",
+            "port": "out:to:validate:import"
           },
           "to": {
-            "node": "comp:core:schema",
-            "port": "in:from:model:import"
+            "node": "comp:core:validate",
+            "port": "in:from:compile:import"
           },
-          "label": "model → schema",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "int:14",
+          "id": "int:8",
+          "label": "分形树编译与统一公开入口 → 事实驱动的 L2 脚手架",
+          "medium": "import",
+          "kind": "primary",
           "from": {
-            "node": "comp:core:other",
-            "port": "out:to:schema:import"
+            "node": "comp:core:compile",
+            "port": "out:to:scaffold:import"
           },
           "to": {
-            "node": "comp:core:schema",
-            "port": "in:from:other:import"
+            "node": "comp:core:scaffold",
+            "port": "in:from:compile:import"
           },
-          "label": "other → schema",
+          "coveredEdges": []
+        },
+        {
+          "id": "int:9",
+          "label": "分形树编译与统一公开入口 → 正交布局与 IOAYN 因果追踪",
           "medium": "import",
-          "kind": "primary"
+          "kind": "primary",
+          "from": {
+            "node": "comp:core:compile",
+            "port": "out:to:layout:import"
+          },
+          "to": {
+            "node": "comp:core:layout",
+            "port": "in:from:compile:import"
+          },
+          "coveredEdges": []
         },
         {
           "id": "b:in:edge:0:0",
+          "label": "Agent 协作工具 → 分形树编译与统一公开入口",
+          "medium": "import",
+          "kind": "primary",
           "from": {
             "node": "$self",
             "port": "in:edge:0"
           },
           "to": {
-            "node": "comp:core:model",
-            "port": "in:b:edge:0"
+            "node": "comp:core:compile",
+            "port": "in:b:agent"
           },
-          "label": "agent → core",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
           "id": "b:in:edge:0:1",
+          "label": "Agent 协作工具 → Schema v2 契约与角色谓词",
+          "medium": "import",
+          "kind": "primary",
           "from": {
             "node": "$self",
             "port": "in:edge:0"
           },
           "to": {
             "node": "comp:core:schema",
-            "port": "in:b:edge:0"
+            "port": "in:b:agent"
           },
-          "label": "agent → core",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "b:in:edge:2",
+          "id": "b:in:edge:2:0",
+          "label": "CLI 入口 → 分形树编译与统一公开入口",
+          "medium": "import",
+          "kind": "primary",
           "from": {
             "node": "$self",
             "port": "in:edge:2"
           },
           "to": {
-            "node": "comp:core:model",
-            "port": "in:b:edge:2"
+            "node": "comp:core:compile",
+            "port": "in:b:bin"
           },
-          "label": "bin → core",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
           "id": "b:in:edge:5:0",
+          "label": "确定性扫描引擎 → 事实驱动的 L2 脚手架",
+          "medium": "import",
+          "kind": "primary",
           "from": {
             "node": "$self",
             "port": "in:edge:5"
           },
           "to": {
-            "node": "comp:core:other",
-            "port": "in:b:edge:5"
+            "node": "comp:core:scaffold",
+            "port": "in:b:scanner"
           },
-          "label": "scanner → core",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
           "id": "b:in:edge:5:1",
+          "label": "确定性扫描引擎 → Schema v2 契约与角色谓词",
+          "medium": "import",
+          "kind": "primary",
           "from": {
             "node": "$self",
             "port": "in:edge:5"
           },
           "to": {
             "node": "comp:core:schema",
-            "port": "in:b:edge:5"
+            "port": "in:b:scanner"
           },
-          "label": "scanner → core",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "b:in:edge:6",
+          "id": "b:in:edge:6:0",
+          "label": "实时排错工作台 Server → 分形树编译与统一公开入口",
+          "medium": "import",
+          "kind": "primary",
           "from": {
             "node": "$self",
             "port": "in:edge:6"
           },
           "to": {
-            "node": "comp:core:model",
-            "port": "in:b:edge:6"
+            "node": "comp:core:compile",
+            "port": "in:b:server"
           },
-          "label": "server → core",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
-          "id": "b:in:edge:8",
+          "id": "b:in:edge:8:0",
+          "label": "交互式分形浏览器 → 正交布局与 IOAYN 因果追踪",
+          "medium": "import",
+          "kind": "primary",
           "from": {
             "node": "$self",
             "port": "in:edge:8"
           },
           "to": {
-            "node": "comp:core:other",
-            "port": "in:b:edge:8"
+            "node": "comp:core:layout",
+            "port": "in:b:viewer"
           },
-          "label": "viewer → core",
-          "medium": "import",
-          "kind": "primary"
+          "coveredEdges": []
         },
         {
           "id": "b:out:boundary",
+          "label": "核心 API 对外暴露",
+          "medium": "contract",
+          "kind": "primary",
           "from": {
-            "node": "comp:core:schema",
+            "node": "comp:core:compile",
             "port": "out:b:boundary"
           },
           "to": {
             "node": "$self",
             "port": "out:boundary"
           },
-          "label": "core output",
-          "medium": "contract",
-          "kind": "primary"
+          "coveredEdges": []
         }
       ],
       "evidenceFiles": [
@@ -1026,10 +974,10 @@
       ],
       "tier": 2,
       "subtitle": "src/core/*",
-      "summary": "纯确定性分形模型编译器、端口守恒与反幻觉验证器、实证归因与认知统计引擎、真实 L2 脚手架生成器、证据安全读取器与通用布局/IOAYN 追踪引擎。",
+      "summary": "纯确定性分形模型编译器、端口守恒与反幻觉验证器、实证归因与认知统计引擎、真实 L2 脚手架生成器、证据安全读取器与通用布局/IOAYN 追踪引擎；内部拆分为 7 个可独立验证的组件。",
       "why": "作为所有上层（CLI、Scanner、Agent、Server、Viewer）的唯一架构真相来源，以结构与角色谓词统一支持 3 层与 4 层分形树。",
       "owns": [
-        "Schema v2 角色谓词与数据结构契约",
+        "Schema v2 角色谓词、数据结构契约与跨平台路径归一化",
         "分形树编译、事实挂载、FACT/INFERENCE/DEBT/CONFLICT 归因与认知聚合",
         "端口守恒、反幻觉诊断（overbroad/cross-module/unmapped/stale）与 --strict 门禁",
         "真实 L2 聚类脚手架、安全证据白名单与确定性正交布局/IOAYN 追踪"
@@ -1040,499 +988,392 @@
         "证据读取必须拒绝路径穿越、绝对路径、越权符号链接与敏感密钥文件"
       ]
     },
-    "comp:core:model": {
-      "name": "Core 统一公开入口",
-      "role": "component",
-      "moduleId": "core",
-      "inputs": [
-        {
-          "id": "in:b:edge:0",
-          "label": "agent → core",
-          "medium": "import"
-        },
-        {
-          "id": "in:b:edge:2",
-          "label": "bin → core",
-          "medium": "import"
-        },
-        {
-          "id": "in:b:edge:6",
-          "label": "server → core",
-          "medium": "import"
-        }
-      ],
-      "outputs": [
-        {
-          "id": "out:to:cognition:import",
-          "label": "model → cognition",
-          "medium": "import"
-        },
-        {
-          "id": "out:to:compile:import",
-          "label": "model → compile",
-          "medium": "import"
-        },
-        {
-          "id": "out:to:concepts:import",
-          "label": "model → concepts",
-          "medium": "import"
-        },
-        {
-          "id": "out:to:epistemic:import",
-          "label": "model → epistemic",
-          "medium": "import"
-        },
-        {
-          "id": "out:to:other:import",
-          "label": "model → other",
-          "medium": "import"
-        },
-        {
-          "id": "out:to:schema:import",
-          "label": "model → schema",
-          "medium": "import"
-        }
-      ],
-      "evidenceFiles": [
-        "src/core/model.mjs"
-      ],
-      "portMappings": [
-        {
-          "input": "in:b:edge:0",
-          "output": "out:to:cognition:import"
-        },
-        {
-          "input": "in:b:edge:0",
-          "output": "out:to:compile:import"
-        },
-        {
-          "input": "in:b:edge:0",
-          "output": "out:to:concepts:import"
-        },
-        {
-          "input": "in:b:edge:0",
-          "output": "out:to:epistemic:import"
-        },
-        {
-          "input": "in:b:edge:0",
-          "output": "out:to:other:import"
-        },
-        {
-          "input": "in:b:edge:0",
-          "output": "out:to:schema:import"
-        },
-        {
-          "input": "in:b:edge:2",
-          "output": "out:to:cognition:import"
-        },
-        {
-          "input": "in:b:edge:2",
-          "output": "out:to:compile:import"
-        },
-        {
-          "input": "in:b:edge:2",
-          "output": "out:to:concepts:import"
-        },
-        {
-          "input": "in:b:edge:2",
-          "output": "out:to:epistemic:import"
-        },
-        {
-          "input": "in:b:edge:2",
-          "output": "out:to:other:import"
-        },
-        {
-          "input": "in:b:edge:2",
-          "output": "out:to:schema:import"
-        },
-        {
-          "input": "in:b:edge:6",
-          "output": "out:to:cognition:import"
-        },
-        {
-          "input": "in:b:edge:6",
-          "output": "out:to:compile:import"
-        },
-        {
-          "input": "in:b:edge:6",
-          "output": "out:to:concepts:import"
-        },
-        {
-          "input": "in:b:edge:6",
-          "output": "out:to:epistemic:import"
-        },
-        {
-          "input": "in:b:edge:6",
-          "output": "out:to:other:import"
-        },
-        {
-          "input": "in:b:edge:6",
-          "output": "out:to:schema:import"
-        }
-      ],
-      "summary": "对外导出 Schema 谓词、编译、校验、实证、认知、概念、证据与 tracePortPath 等全部核心 API。",
-      "why": "稳定对外导出面，隔离内部子模块重构。",
-      "owns": [
-        "core 模块公开导出聚合"
-      ]
-    },
     "comp:core:schema": {
       "name": "Schema v2 契约与角色谓词",
       "role": "component",
       "moduleId": "core",
       "inputs": [
         {
-          "id": "in:from:cognition:import",
-          "label": "cognition → schema",
-          "medium": "import"
-        },
-        {
           "id": "in:from:compile:import",
-          "label": "compile → schema",
-          "medium": "import"
-        },
-        {
-          "id": "in:from:concepts:import",
-          "label": "concepts → schema",
+          "label": "分形树编译与统一公开入口 → Schema v2 契约与角色谓词",
           "medium": "import"
         },
         {
           "id": "in:from:epistemic:import",
-          "label": "epistemic → schema",
+          "label": "实证归因、认知缺口与概念防线 → Schema v2 契约与角色谓词",
           "medium": "import"
         },
         {
-          "id": "in:from:model:import",
-          "label": "model → schema",
+          "id": "in:from:evidence:import",
+          "label": "证据白名单与安全片段读取 → Schema v2 契约与角色谓词",
           "medium": "import"
         },
         {
-          "id": "in:from:other:import",
-          "label": "other → schema",
+          "id": "in:from:scaffold:import",
+          "label": "事实驱动的 L2 脚手架 → Schema v2 契约与角色谓词",
           "medium": "import"
         },
         {
-          "id": "in:b:edge:0",
-          "label": "agent → core",
+          "id": "in:from:validate:import",
+          "label": "端口守恒与反幻觉门禁 → Schema v2 契约与角色谓词",
           "medium": "import"
         },
         {
-          "id": "in:b:edge:5",
-          "label": "scanner → core",
+          "id": "in:b:agent",
+          "label": "Agent 协作工具 → Schema v2 契约与角色谓词",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:scanner",
+          "label": "确定性扫描引擎 → Schema v2 契约与角色谓词",
           "medium": "import"
         }
       ],
-      "outputs": [
-        {
-          "id": "out:b:boundary",
-          "label": "core output",
-          "medium": "contract"
-        }
-      ],
+      "outputs": [],
       "evidenceFiles": [
         "src/core/schema.mjs"
       ],
-      "portMappings": [
-        {
-          "input": "in:from:cognition:import",
-          "output": "out:b:boundary"
-        },
-        {
-          "input": "in:from:compile:import",
-          "output": "out:b:boundary"
-        },
-        {
-          "input": "in:from:concepts:import",
-          "output": "out:b:boundary"
-        },
-        {
-          "input": "in:from:epistemic:import",
-          "output": "out:b:boundary"
-        },
-        {
-          "input": "in:from:model:import",
-          "output": "out:b:boundary"
-        },
-        {
-          "input": "in:from:other:import",
-          "output": "out:b:boundary"
-        },
-        {
-          "input": "in:b:edge:0",
-          "output": "out:b:boundary"
-        },
-        {
-          "input": "in:b:edge:5",
-          "output": "out:b:boundary"
-        }
-      ],
-      "summary": "定义 Schema v2 常量、合法角色集（含 domain）、结构角色谓词、宽泛通配符检测与数据库投影辅助。",
+      "portMappings": [],
+      "summary": "定义 Schema v2 常量、合法角色集（含 domain）、结构角色谓词、宽泛通配符检测、数据库投影辅助与跨平台路径归一化。",
       "why": "以单一事实源消除全仓散落的 level 硬编码与重复模式匹配逻辑。",
       "owns": [
         "isInternalRole",
         "isModuleContainer",
         "isInternalNode",
         "isOverbroadEdgePattern",
+        "toPosixPath",
         "withDatabase"
       ]
     },
     "comp:core:compile": {
-      "name": "分形树编译与事实挂载",
+      "name": "分形树编译与统一公开入口",
       "role": "component",
       "moduleId": "core",
       "inputs": [
         {
-          "id": "in:from:model:import",
-          "label": "model → compile",
+          "id": "in:b:agent",
+          "label": "Agent 协作工具 → 分形树编译与统一公开入口",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:bin",
+          "label": "CLI 入口 → 分形树编译与统一公开入口",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:server",
+          "label": "实时排错工作台 Server → 分形树编译与统一公开入口",
           "medium": "import"
         }
       ],
       "outputs": [
         {
-          "id": "out:to:cognition:import",
-          "label": "compile → cognition",
-          "medium": "import"
-        },
-        {
-          "id": "out:to:concepts:import",
-          "label": "compile → concepts",
-          "medium": "import"
-        },
-        {
           "id": "out:to:epistemic:import",
-          "label": "compile → epistemic",
+          "label": "分形树编译与统一公开入口 → 实证归因、认知缺口与概念防线",
           "medium": "import"
         },
         {
-          "id": "out:to:other:import",
-          "label": "compile → other",
+          "id": "out:to:evidence:import",
+          "label": "分形树编译与统一公开入口 → 证据白名单与安全片段读取",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:layout:import",
+          "label": "分形树编译与统一公开入口 → 正交布局与 IOAYN 因果追踪",
+          "medium": "import"
+        },
+        {
+          "id": "out:to:scaffold:import",
+          "label": "分形树编译与统一公开入口 → 事实驱动的 L2 脚手架",
           "medium": "import"
         },
         {
           "id": "out:to:schema:import",
-          "label": "compile → schema",
+          "label": "分形树编译与统一公开入口 → Schema v2 契约与角色谓词",
           "medium": "import"
+        },
+        {
+          "id": "out:to:validate:import",
+          "label": "分形树编译与统一公开入口 → 端口守恒与反幻觉门禁",
+          "medium": "import"
+        },
+        {
+          "id": "out:b:boundary",
+          "label": "对外核心 API",
+          "medium": "contract"
         }
       ],
       "evidenceFiles": [
-        "src/core/compile.mjs"
+        "src/core/compile.mjs",
+        "src/core/model.mjs"
       ],
       "portMappings": [
         {
-          "input": "in:from:model:import",
-          "output": "out:to:cognition:import"
-        },
-        {
-          "input": "in:from:model:import",
-          "output": "out:to:concepts:import"
-        },
-        {
-          "input": "in:from:model:import",
+          "input": "in:b:agent",
           "output": "out:to:epistemic:import"
         },
         {
-          "input": "in:from:model:import",
-          "output": "out:to:other:import"
+          "input": "in:b:agent",
+          "output": "out:to:evidence:import"
         },
         {
-          "input": "in:from:model:import",
+          "input": "in:b:agent",
+          "output": "out:to:layout:import"
+        },
+        {
+          "input": "in:b:agent",
+          "output": "out:to:scaffold:import"
+        },
+        {
+          "input": "in:b:agent",
           "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:b:agent",
+          "output": "out:to:validate:import"
+        },
+        {
+          "input": "in:b:agent",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:b:bin",
+          "output": "out:to:epistemic:import"
+        },
+        {
+          "input": "in:b:bin",
+          "output": "out:to:evidence:import"
+        },
+        {
+          "input": "in:b:bin",
+          "output": "out:to:layout:import"
+        },
+        {
+          "input": "in:b:bin",
+          "output": "out:to:scaffold:import"
+        },
+        {
+          "input": "in:b:bin",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:b:bin",
+          "output": "out:to:validate:import"
+        },
+        {
+          "input": "in:b:bin",
+          "output": "out:b:boundary"
+        },
+        {
+          "input": "in:b:server",
+          "output": "out:to:epistemic:import"
+        },
+        {
+          "input": "in:b:server",
+          "output": "out:to:evidence:import"
+        },
+        {
+          "input": "in:b:server",
+          "output": "out:to:layout:import"
+        },
+        {
+          "input": "in:b:server",
+          "output": "out:to:scaffold:import"
+        },
+        {
+          "input": "in:b:server",
+          "output": "out:to:schema:import"
+        },
+        {
+          "input": "in:b:server",
+          "output": "out:to:validate:import"
+        },
+        {
+          "input": "in:b:server",
+          "output": "out:b:boundary"
         }
       ],
-      "summary": "从 arch.config.json、fractal.json 与 facts.json 编译完整分形树，挂载文件/路由/SQL 指标、状态滚升与搜索索引。",
-      "why": "统一加载与编译流程，彻底剥离历史多格式兼容包袱。",
+      "summary": "从 arch.config.json、fractal.json 与 facts.json 编译完整分形树，挂载文件/路由/SQL 指标、状态滚升与搜索索引，并经 model.mjs 统一对外导出全部核心 API。",
+      "why": "统一加载、编译与导出的唯一入口，彻底剥离历史多格式兼容包袱。",
       "owns": [
         "compileFractalModel",
         "loadFractalModel",
         "attachFacts"
       ]
     },
-    "comp:core:cognition": {
-      "name": "认知缺口聚合引擎",
+    "comp:core:epistemic": {
+      "name": "实证归因、认知缺口与概念防线",
       "role": "component",
       "moduleId": "core",
       "inputs": [
         {
           "id": "in:from:compile:import",
-          "label": "compile → cognition",
-          "medium": "import"
-        },
-        {
-          "id": "in:from:model:import",
-          "label": "model → cognition",
+          "label": "分形树编译与统一公开入口 → 实证归因、认知缺口与概念防线",
           "medium": "import"
         }
       ],
       "outputs": [
         {
           "id": "out:to:schema:import",
-          "label": "cognition → schema",
+          "label": "实证归因、认知缺口与概念防线 → Schema v2 契约与角色谓词",
           "medium": "import"
         }
       ],
       "evidenceFiles": [
-        "src/core/cognition.mjs"
-      ],
-      "portMappings": [
-        {
-          "input": "in:from:compile:import",
-          "output": "out:to:schema:import"
-        },
-        {
-          "input": "in:from:model:import",
-          "output": "out:to:schema:import"
-        }
-      ],
-      "summary": "自底向上汇总各节点的实证/推导/债务/冲突连线数、未声明耦合数与证据缺口状态。",
-      "why": "提供一眼可识别的架构健康度与证据完整度指标。",
-      "owns": [
-        "attachCognition"
-      ]
-    },
-    "comp:core:concepts": {
-      "name": "概念防线索引器",
-      "role": "component",
-      "moduleId": "core",
-      "inputs": [
-        {
-          "id": "in:from:compile:import",
-          "label": "compile → concepts",
-          "medium": "import"
-        },
-        {
-          "id": "in:from:model:import",
-          "label": "model → concepts",
-          "medium": "import"
-        }
-      ],
-      "outputs": [
-        {
-          "id": "out:to:schema:import",
-          "label": "concepts → schema",
-          "medium": "import"
-        }
-      ],
-      "evidenceFiles": [
+        "src/core/epistemic.mjs",
+        "src/core/cognition.mjs",
         "src/core/concepts.mjs"
       ],
       "portMappings": [
         {
           "input": "in:from:compile:import",
           "output": "out:to:schema:import"
-        },
-        {
-          "input": "in:from:model:import",
-          "output": "out:to:schema:import"
         }
       ],
-      "summary": "按正则模式或显式节点列表投影横切架构概念防线与不变量分布。",
-      "why": "将散落在不同层级的安全与工程防线汇聚为可交互投影。",
+      "summary": "按运行时边、数据库 bay/对象边、模块内 fileGraph 边与同文件流转把每条连线归因为 FACT/INFERENCE/DEBT/CONFLICT，自底向上汇总认知缺口，并投影横切概念防线与不变量分布。",
+      "why": "让每条架构连线背后的静态证据清晰可查，并把事实与语义推导严格区分开。",
       "owns": [
+        "attachEpistemic",
+        "attachCognition",
         "indexConcepts"
       ]
     },
-    "comp:core:epistemic": {
-      "name": "实证归因引擎",
+    "comp:core:evidence": {
+      "name": "证据白名单与安全片段读取",
       "role": "component",
       "moduleId": "core",
       "inputs": [
         {
           "id": "in:from:compile:import",
-          "label": "compile → epistemic",
-          "medium": "import"
-        },
-        {
-          "id": "in:from:model:import",
-          "label": "model → epistemic",
+          "label": "分形树编译与统一公开入口 → 证据白名单与安全片段读取",
           "medium": "import"
         }
       ],
       "outputs": [
         {
           "id": "out:to:schema:import",
-          "label": "epistemic → schema",
+          "label": "证据白名单与安全片段读取 → Schema v2 契约与角色谓词",
           "medium": "import"
         }
       ],
       "evidenceFiles": [
-        "src/core/epistemic.mjs"
+        "src/core/evidence.mjs"
       ],
       "portMappings": [
         {
           "input": "in:from:compile:import",
           "output": "out:to:schema:import"
-        },
-        {
-          "input": "in:from:model:import",
-          "output": "out:to:schema:import"
         }
       ],
-      "summary": "按模块级运行时边、数据库 bay/对象边、模块内 fileGraph 边与同文件流转对每条连线进行 FACT/INFERENCE/DEBT/CONFLICT 分类。",
-      "why": "让每条架构连线背后的静态证据清晰可查，区分事实与语义推导。",
+      "summary": "由一次编译快照推导允许读取的文件与目录白名单，拒绝路径穿越、绝对路径、越权符号链接与敏感密钥文件，并返回带行号的限长证据片段。",
+      "why": "浏览器与宿主只要一次请求就能预览源码证据，而越权路径与密钥文件在服务端就被拒绝。",
       "owns": [
-        "attachEpistemic"
+        "buildEvidenceAllowlist",
+        "readEvidenceSnippet"
       ]
     },
-    "comp:core:other": {
-      "name": "校验、证据、脚手架与布局子系统",
+    "comp:core:validate": {
+      "name": "端口守恒与反幻觉门禁",
       "role": "component",
       "moduleId": "core",
       "inputs": [
         {
           "id": "in:from:compile:import",
-          "label": "compile → other",
-          "medium": "import"
-        },
-        {
-          "id": "in:from:model:import",
-          "label": "model → other",
-          "medium": "import"
-        },
-        {
-          "id": "in:b:edge:5",
-          "label": "scanner → core",
-          "medium": "import"
-        },
-        {
-          "id": "in:b:edge:8",
-          "label": "viewer → core",
+          "label": "分形树编译与统一公开入口 → 端口守恒与反幻觉门禁",
           "medium": "import"
         }
       ],
       "outputs": [
         {
           "id": "out:to:schema:import",
-          "label": "other → schema",
+          "label": "端口守恒与反幻觉门禁 → Schema v2 契约与角色谓词",
           "medium": "import"
         }
       ],
       "evidenceFiles": [
-        "src/core/evidence.mjs",
-        "src/core/layout.mjs",
-        "src/core/scaffold.mjs",
         "src/core/validate.mjs"
       ],
       "portMappings": [
         {
           "input": "in:from:compile:import",
           "output": "out:to:schema:import"
+        }
+      ],
+      "summary": "校验端口守恒、悬空端点、认知过载、未声明耦合、越界证据、失效证据与未纳管目录，并按 --strict 语义判定高危告警。",
+      "why": "把「架构图画得对不对」变成可复现的退出码，而不是靠人肉评审。",
+      "owns": [
+        "validateFractalModel",
+        "hasStrictFailures",
+        "STRICT_WARNING_CODES"
+      ]
+    },
+    "comp:core:scaffold": {
+      "name": "事实驱动的 L2 脚手架",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:compile:import",
+          "label": "分形树编译与统一公开入口 → 事实驱动的 L2 脚手架",
+          "medium": "import"
         },
         {
-          "input": "in:from:model:import",
+          "id": "in:b:scanner",
+          "label": "确定性扫描引擎 → 事实驱动的 L2 脚手架",
+          "medium": "import"
+        }
+      ],
+      "outputs": [
+        {
+          "id": "out:to:schema:import",
+          "label": "事实驱动的 L2 脚手架 → Schema v2 契约与角色谓词",
+          "medium": "import"
+        }
+      ],
+      "evidenceFiles": [
+        "src/core/scaffold.mjs"
+      ],
+      "portMappings": [
+        {
+          "input": "in:from:compile:import",
           "output": "out:to:schema:import"
         },
         {
-          "input": "in:b:edge:5",
+          "input": "in:b:scanner",
           "output": "out:to:schema:import"
         }
       ],
-      "summary": "包含反幻觉门禁验证器（validate.mjs）、安全证据白名单读取器（evidence.mjs）、真实 L2 脚手架生成器（scaffold.mjs）与正交布局/IOAYN 追踪引擎（layout.mjs）。",
-      "why": "共同支撑编译校验、安全证据预览、无 AI 初始化与前端确定性几何布局。",
+      "summary": "基于文件图聚类生成真实 L2 组件子树，按 (fromCluster, toCluster, medium) 收敛端口，并按文件可达性推导叶子 portMappings。",
+      "why": "即使没有 AI 参与，也能从静态事实得到可下钻的 IOAYN 结构，而不是空壳 L2。",
       "owns": [
-        "validateFractalModel",
-        "buildEvidenceAllowlist",
-        "readEvidenceSnippet",
-        "scaffoldFractalSpec",
+        "scaffoldConfig",
+        "scaffoldFractalSpec"
+      ]
+    },
+    "comp:core:layout": {
+      "name": "正交布局与 IOAYN 因果追踪",
+      "role": "component",
+      "moduleId": "core",
+      "inputs": [
+        {
+          "id": "in:from:compile:import",
+          "label": "分形树编译与统一公开入口 → 正交布局与 IOAYN 因果追踪",
+          "medium": "import"
+        },
+        {
+          "id": "in:b:viewer",
+          "label": "交互式分形浏览器 → 正交布局与 IOAYN 因果追踪",
+          "medium": "import"
+        }
+      ],
+      "outputs": [],
+      "evidenceFiles": [
+        "src/core/layout.mjs"
+      ],
+      "portMappings": [],
+      "summary": "分层容器布局、A* 正交路由、富文本折行与 tracePortPath 多跳端口追踪，Node 与浏览器共用且零依赖。",
+      "why": "几何布局与因果追踪都是纯函数，才能同时服务 CLI 校验、服务端渲染与浏览器端交互。",
+      "owns": [
         "layoutLevel",
         "tracePortPath"
       ]
