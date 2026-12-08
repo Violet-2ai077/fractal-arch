@@ -63,7 +63,7 @@ function snapshotCache(archDir, rootDir, preview) {
   }
 
   let cached, failed, lastError = null;
-  function loadFresh() {
+  function loadFresh(attempt = 0) {
     const key = fingerprint();
     if (key === cached?.key) return { snapshot: cached, error: null };
     if (cached && key === failed) return { snapshot: cached, error: lastError };
@@ -83,7 +83,12 @@ function snapshotCache(archDir, rootDir, preview) {
         edges.push(edge);
         dbByTarget.set(edge.to, edges);
       }
-      if (fingerprint() !== key) throw new Error('扫描产物正在更新');
+      // A scan can replace the artifacts between reading and validating them. Retry once with the
+      // new fingerprint instead of serving a stale body or failing a request that arrived mid-write.
+      if (fingerprint() !== key) {
+        if (attempt < 1) return loadFresh(attempt + 1);
+        throw new Error('扫描产物正在更新');
+      }
       cached = {
         key,
         allowlist,
@@ -256,20 +261,26 @@ export function createFractalServer({
         }
         if (route !== '/api/scan') fail(404, '未找到');
         if (scanner) fail(409, '扫描进行中');
-        const result = await new Promise((resolve, reject) => {
-          scanner = new Worker(new URL(import.meta.url), {
-            workerData: { operation: 'fractal-scan', projectRoot: rootDir, archDir, allowPlugins: preview ? false : allowPlugins, preview },
-            execArgv: [],
+        let result;
+        try {
+          result = await new Promise((resolve, reject) => {
+            scanner = new Worker(new URL(import.meta.url), {
+              workerData: { operation: 'fractal-scan', projectRoot: rootDir, archDir, allowPlugins: preview ? false : allowPlugins, preview },
+              execArgv: [],
+            });
+            let message;
+            scanner.once('message', value => { message = value; });
+            scanner.once('error', error => reject(Object.assign(new Error('扫描失败：' + error.message), { status: 500 })));
+            scanner.once('exit', code => {
+              if (code || !message) reject(Object.assign(new Error('扫描失败：' + (message?.error ?? 'worker 退出码 ' + code)), { status: 500 }));
+              else resolve(message);
+            });
           });
-          let result;
-          scanner.once('message', message => { result = message; });
-          scanner.once('error', reject);
-          scanner.once('exit', code => {
-            scanner = null;
-            if (code || !result) reject(new Error('Scan failed'));
-            else resolve(result);
-          });
-        });
+        } finally {
+          // A worker that fails to spawn never emits 'exit'. Clearing in finally guarantees the guard is
+          // always released, so one failed scan cannot lock every later request out with a permanent 409.
+          scanner = null;
+        }
         watchArtifacts();
         return json(res, result);
       }
@@ -347,5 +358,7 @@ export function createFractalServer({
   server.fractalListen = () => server.listen(port, host);
   // Expose for deterministic testing of SSE parse-error notifications.
   server._broadcastChanges = broadcastChanges;
+  // The scan guard is registered synchronously, so callers can observe it without racing the worker.
+  server.scanInFlight = () => Boolean(scanner);
   return server;
 }

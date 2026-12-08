@@ -100,9 +100,16 @@ test('preview and host checks apply before scanning, same-origin scans refresh t
   fs.writeFileSync(path.join(projectRoot, 'server.py'), '@app.get("/new")\ndef new(): pass\n');
   fs.writeFileSync(path.join(archDir, 'facts.json'), '{');
   const pending = request(server, '/api/scan', { method: 'POST', headers: { origin: 'http://localhost' } });
+  // The POST registers the in-flight guard synchronously, so this observation never races the worker.
+  assert.equal(server.scanInFlight(), true, 'the scan guard must be set before the concurrent request');
   assert.equal((await request(server, '/api/scan', { method: 'POST' })).status, 409);
-  assert.equal(JSON.parse((await pending).body).code, 0);
-  assert.ok(JSON.parse((await request(server, '/api/fractal')).body).searchIndex.routes.some(route => route.path === '/new'));
+  const done = await pending;
+  assert.equal(done.status, 200, 'scan request failed: ' + done.body);
+  assert.equal(JSON.parse(done.body).code, 0);
+  assert.equal(server.scanInFlight(), false, 'the guard must be released once the scan finishes');
+  const refreshed = await request(server, '/api/fractal');
+  assert.equal(refreshed.status, 200, 'model request failed: ' + refreshed.body);
+  assert.ok(JSON.parse(refreshed.body).searchIndex.routes.some(route => route.path === '/new'));
   const preview = (await fixture(t, { preview: true, allowedHosts: 'docs.test' })).server;
   assert.equal(JSON.parse((await request(preview, '/api/fractal', { headers: { host: 'docs.test' } })).body).preview, true);
   assert.equal((await request(preview, '/api/scan', { method: 'POST' })).status, 403);
@@ -198,3 +205,23 @@ test('server serves invalid models (port conservation & invalid_root), emits SSE
   });
   assert.equal(evilScan.status, 403);
 });
+
+
+test('a failed scan releases the in-flight guard and reports the worker reason', async t => {
+  const { server, archDir } = await fixture(t);
+  const configFile = path.join(archDir, 'arch.config.json');
+  const saved = fs.readFileSync(configFile);
+  fs.writeFileSync(configFile, JSON.stringify({
+    schemaVersion: 2, rootId: 'system', exclude: [], forbidden: [],
+    modules: [{ id: 'boom', paths: ['..\\escaped'] }],
+  }));
+  const failed = await request(server, '/api/scan', { method: 'POST', headers: { origin: 'http://localhost' } });
+  assert.equal(failed.status, 500);
+  assert.match(JSON.parse(failed.body).error, /扫描失败/);
+  assert.equal(server.scanInFlight(), false, 'a failed scan must release the guard');
+  fs.writeFileSync(configFile, saved);
+  const recovered = await request(server, '/api/scan', { method: 'POST', headers: { origin: 'http://localhost' } });
+  assert.equal(recovered.status, 200, recovered.body);
+  assert.equal(JSON.parse(recovered.body).code, 0);
+});
+
