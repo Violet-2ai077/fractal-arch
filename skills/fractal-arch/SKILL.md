@@ -10,9 +10,11 @@ Use this workflow whenever a user asks to establish, enrich, audit, or update a 
 ## Prerequisites & Bootstrap (If `fractal-arch` Is Not Yet Installed)
 
 `fractal-arch` has **zero runtime dependencies** (requires only Node.js ≥ 20). If `fractal-arch` is not on `PATH`:
-- From npm: `npm install -g fractal-arch`
-- From Git URL: `npm install -g git+<REPO_URL>`
-- Zero-install clone: `git clone <REPO_URL> ~/.local/share/fractal-arch` and either run `npm link` inside it or invoke `node ~/.local/share/fractal-arch/bin/fractal-arch.mjs` directly.
+- Global install: `npm install -g fractal-arch`
+- Zero-install: prefix each command with `npx fractal-arch@latest` (e.g. `npx fractal-arch@latest census . --json`)
+- From Git: `npm install -g git+https://github.com/Violet-2ai077/fractal-arch.git`
+
+Installing this skill does **not** install the CLI: the skill is instructions, the CLI is an npm package. If `fractal-arch --version` fails, install it before continuing.
 
 ## Core Principles
 
