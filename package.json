@@ -52,6 +52,7 @@
     "lint": "eslint .",
     "verify": "npm run lint && npm test",
     "dogfood": "node ./bin/fractal-arch.mjs scan . && node ./bin/fractal-arch.mjs validate . --strict",
+    "build:skillhub": "node scripts/build-skillhub-skill.mjs",
     "start": "node ./bin/fractal-arch.mjs serve"
   },
   "keywords": [
