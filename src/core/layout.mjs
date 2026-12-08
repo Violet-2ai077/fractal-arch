@@ -70,7 +70,7 @@ export function splitProseParagraphs(text) {
 
 export function tokenizeRichText(text) {
   const value = String(text ?? '');
-  const re = /(?:\$[A-Za-z_][\w]*\/[^\s，。；、）]+|(?:[\w.-]+\/|\/)[\w.\/*<>-]+|\b[\w-]+\.(?:sh|json|xml|sql|py|ts|js|mjs|yaml|yml|toml|md)\b|\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b)/g;
+  const re = /(?:\$[A-Za-z_][\w]*\/[^\s，。；、）]+|(?:[\w.-]+\/|\/)[\w./*<>-]+|\b[\w-]+\.(?:sh|json|xml|sql|py|ts|js|mjs|yaml|yml|toml|md)\b|\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b)/g;
   const result = [];
   let last = 0;
   for (const match of value.matchAll(re)) {

@@ -207,7 +207,7 @@ test('overlay.nodeBadges does not collide with footer enter link, and external S
 
   // Test invalid_root graceful degradation: renders header + Truth error list without throwing.
   const invalidModel = compileFractalModel({ spec: { schemaVersion: 2, rootId: 'missing', nodes: {} } });
-  let modelChangeCalled = false;
+  const modelChangeCalled = false;
   viewer.setModel(invalidModel);
   assert.ok(host.querySelector('.parse-error-banner')?.textContent.includes('invalid_root'));
   assert.ok(host.querySelector('[data-role="inspector"]').textContent.includes('invalid_root'));

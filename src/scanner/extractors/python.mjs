@@ -49,7 +49,7 @@ export function extractPython(file, source) {
     (m, line) => db.push({ object: m[1].toLowerCase(), kind: 'table', op: 'define', operation: 'ORM model', line }));
   matches(/\b(?:requests|httpx|session|client|aiohttp)\.(get|post|put|delete|patch|head)\s*\(\s*f?['"]([^'"]+)['"]/gi,
     (m, line) => calls.push({ method: m[1].toUpperCase(), path: m[2], line }));
-  matches(/https?:\/\/[^\s"'\/]+:\d{2,5}[^\s"']*/g, (m, line) => {
+  matches(/https?:\/\/[^\s"'/]+:\d{2,5}[^\s"']*/g, (m, line) => {
     if (!calls.some(call => call.path === m[0] && call.line === line)) calls.push({ path: m[0], line });
   }, true);
   matches(/\b(?:uvicorn\.run|\w+\.run)\s*\([^)]{0,800}?\bport\s*=\s*(\d{2,5})\b|\b(?:bind|listen)\s*\(\s*\(\s*['"][^'"]*['"]\s*,\s*(\d{2,5})/g,

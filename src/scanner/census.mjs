@@ -213,7 +213,7 @@ export function censusProject(projectRoot = '.', {
     const repoAbs = isGitRepo ? absDir : activeRepoAbs;
     const hasGit = Boolean(repoAbs);
 
-    let entries = [];
+    let entries;
     let dirTruncated = false;
     try {
       entries = fs.readdirSync(absDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
@@ -236,7 +236,7 @@ export function censusProject(projectRoot = '.', {
     }
     childDirsMap.set(relDir, childDirs.map(c => c.rel));
 
-    let ignoredSet = new Set();
+    const ignoredSet = new Set();
     if (repoAbs && childDirs.length) {
       const repoRel = path.relative(root, repoAbs).split(path.sep).join('/');
       const relToRepo = childDirs.map(c => (repoRel ? c.rel.slice(repoRel.length + 1) : c.rel));

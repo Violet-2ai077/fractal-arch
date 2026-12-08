@@ -25,7 +25,7 @@ export function extractSql(text, startLine = 1) {
   const localNames = new Set([...sql.matchAll(/(?:\bWITH(?:\s+RECURSIVE)?|,)\s*([\w]+)\s+AS\s*\(/gi)].map(m => m[1].toLowerCase()));
   for (const match of sql.matchAll(operations)) {
     const operation = match[1].toUpperCase().replace(/\s+/g, ' ');
-    const object = match[2].replace(/["`\[\]\s]/g, '').toLowerCase();
+    const object = match[2].replace(/["`[\]\s]/g, '').toLowerCase();
     const definition = operation.startsWith('CREATE');
     const read = ['FROM', 'JOIN'].includes(operation);
     if (read && localNames.has(object)) continue;
@@ -36,7 +36,7 @@ export function extractSql(text, startLine = 1) {
   }
   const calls = new RegExp('\\b(SELECT|CALL)\\s+(' + qualified + ')\\s*\\(', 'gi');
   for (const match of sql.matchAll(calls)) {
-    facts.push({ object: match[2].replace(/["`\[\]\s]/g, '').toLowerCase(), kind: 'function', op: 'fn',
+    facts.push({ object: match[2].replace(/["`[\]\s]/g, '').toLowerCase(), kind: 'function', op: 'fn',
       knownOnly: match[1].toUpperCase() === 'SELECT', operation: match[1].toUpperCase(), line: startLine + lineAt(match.index) - 1 });
   }
   return facts;

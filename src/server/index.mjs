@@ -23,7 +23,8 @@ if (parentPort && workerData?.operation === 'fractal-scan') {
   });
 }
 
-export function publicFractalModel({ archDir, projectRoot, fileGraph, ...model }, preview = false) {
+// `fileGraph` is destructured purely to strip the raw derived graph from the public payload.
+export function publicFractalModel({ archDir, projectRoot, fileGraph: _fileGraph, ...model }, preview = false) {
   // Authored evidence can be stale or contain machine-local paths. Preserve URL paths on routes.
   const pathFields = new Set(['file', 'entry', 'definedIn', 'renamedTo', 'dirtyFiles', 'evidenceFiles',
     'uncoveredAddedFiles', 'from', 'to']);

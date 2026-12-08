@@ -22,7 +22,7 @@ function nearestSegment(points, wx, wy) {
 
 export function bindViewerInteractions(ctx) {
   const {
-    root, $, state, options, apiBase, embedded, on,
+    root, $, state, apiBase, embedded, on,
     render, renderCanvas, renderInspector, highlight, evidence,
     fit, transform, navigate, select, startPeel, peelStep, stepBy,
     stopPlayback, clearProjectionFilter, syncHash, refresh, setFullscreen,
