@@ -75,13 +75,22 @@ cd ~/.local/share/fractal-arch && npm link
 
 ### 第 B 步：安装或读取内置 Agent Skill
 
-本仓库随包内置标准化的 [skills/fractal-arch/SKILL.md](./skills/fractal-arch/SKILL.md)，完整定义了防幻觉作业流与校验闭环：
+本仓库随包内置标准化的 [skills/fractal-arch/SKILL.md](./skills/fractal-arch/SKILL.md)，完整定义了防幻觉作业流与校验闭环；同时本仓库本身就是一个 Claude Code 插件市场（marketplace）。
+
+**Claude Code —— 一条命令安装：**
+
+```sh
+/plugin install fractal-arch --marketplace Violet-2ai077/fractal-arch
+```
+
+**任何会扫描 skills 目录的 Agent**（DeepSeek Harness 的 `~/.agents/skills`、Codex、Cursor、Antigravity 等）：
 
 ```sh
 # 安装到对应 Agent 的 skills 目录（自动生成 <目录>/fractal-arch/SKILL.md）
+fractal-arch skill --install ~/.agents/skills             # 通用 Agent skills 目录
+fractal-arch skill --install ~/.claude/skills             # Claude Code skills 目录
 fractal-arch skill --install ~/.gemini/config/skills      # Antigravity / Gemini
-fractal-arch skill --install ~/.claude/skills             # Claude Code
-fractal-arch skill --install .agents/skills               # 当前项目级 Agent skills
+fractal-arch skill --install .agents/skills               # 当前项目级
 
 # 或直接打印到终端立即按流程执行
 fractal-arch skill --print

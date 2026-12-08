@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "fractal-arch",
+  "description": "fractal-arch — turn any repository into a verifiable, interactive fractal architecture map.",
+  "owner": {
+    "name": "Violet",
+    "url": "https://github.com/Violet-2ai077"
+  },
+  "plugins": [
+    {
+      "name": "fractal-arch",
+      "source": "./",
+      "description": "Build, synthesize, verify and incrementally maintain a verifiable fractal architecture map (.arch/arch.config.json + .arch/fractal.json) for any repository or monorepo, using the zero-dependency fractal-arch CLI.",
+      "version": "0.2.1",
+      "category": "development",
+      "homepage": "https://github.com/Violet-2ai077/fractal-arch",
+      "author": {
+        "name": "Violet",
+        "url": "https://github.com/Violet-2ai077"
+      }
+    }
+  ]
+}

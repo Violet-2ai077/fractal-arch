@@ -75,13 +75,22 @@ cd ~/.local/share/fractal-arch && npm link
 
 ### Step B: Install or Read the Built-In Agent Skill
 
-`fractal-arch` ships with a standard `SKILL.md` (`skills/fractal-arch/SKILL.md`) that defines the exact anti-hallucination workflow:
+`fractal-arch` ships with a standard `SKILL.md` (`skills/fractal-arch/SKILL.md`) that defines the exact anti-hallucination workflow, and this repository doubles as a Claude Code plugin marketplace.
+
+**Claude Code — one step:**
+
+```sh
+/plugin install fractal-arch --marketplace Violet-2ai077/fractal-arch
+```
+
+**Any agent that scans a skills directory** (DeepSeek Harness `~/.agents/skills`, Codex, Cursor, Antigravity, …):
 
 ```sh
 # Install into your Agent's skills directory (creates <dir>/fractal-arch/SKILL.md)
+fractal-arch skill --install ~/.agents/skills             # shared agent skills directory
+fractal-arch skill --install ~/.claude/skills             # Claude Code skills directory
 fractal-arch skill --install ~/.gemini/config/skills      # Antigravity / Gemini
-fractal-arch skill --install ~/.claude/skills             # Claude Code
-fractal-arch skill --install .agents/skills               # Project-local Agent skills
+fractal-arch skill --install .agents/skills               # project-local
 
 # Or print the skill directly to stdout to follow immediately
 fractal-arch skill --print

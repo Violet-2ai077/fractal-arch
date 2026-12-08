@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "fractal-arch",
+  "version": "0.2.1",
+  "description": "Turn any repository into a verifiable, interactive fractal architecture map: census, deterministic scan, evidence-graded links (FACT/INFERENCE/DEBT/CONFLICT), a strict anti-hallucination gate and an interactive workbench, driven by the zero-dependency fractal-arch CLI.",
+  "author": {
+    "name": "Violet",
+    "url": "https://github.com/Violet-2ai077"
+  },
+  "homepage": "https://github.com/Violet-2ai077/fractal-arch",
+  "repository": "https://github.com/Violet-2ai077/fractal-arch",
+  "license": "MIT",
+  "keywords": [
+    "architecture",
+    "fractal-arch",
+    "codebase-map",
+    "dependency-graph",
+    "evidence",
+    "agent-native",
+    "ioayn"
+  ]
+}
