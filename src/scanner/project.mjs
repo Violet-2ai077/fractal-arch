@@ -600,6 +600,7 @@ export function computeEvidenceStatus({ spec = {}, dirty = [], added = [], renam
     }
   }
 
+  // Pass 1: evaluate node-level evidenceFiles first so all child/station dirty states are ready.
   for (const [id, node] of Object.entries(specNodes)) {
     const modId = node.moduleId ?? parentModule.get(id) ?? null;
     if (!spec.scaffolded && modId) modules[modId] ??= emptyModStatus();
@@ -618,15 +619,19 @@ export function computeEvidenceStatus({ spec = {}, dirty = [], added = [], renam
         modStatus.brokenEvidence.push(...brokenEvidence);
       }
     }
+  }
 
-    if (modId && (node.flows ?? []).length) {
-      const modStatus = modules[modId] ??= emptyModStatus();
-      for (const flow of node.flows ?? []) {
-        const flowBroken = [];
-        const flowDirty = check(flow.evidenceFiles ?? [], modId, flowBroken, { flowId: flow.id });
-        const stepDirty = (flow.steps ?? []).some(step => nodes[step.nodeId]?.dirty);
-        if (flowDirty || stepDirty) modStatus.affectedFlows.push(flow.id);
-      }
+  // Pass 2: evaluate affectedFlows after every node's dirty flag has been populated,
+  // regardless of parent/child key order in fractal.json.
+  for (const [id, node] of Object.entries(specNodes)) {
+    const modId = node.moduleId ?? parentModule.get(id) ?? null;
+    if (!modId || !(node.flows ?? []).length) continue;
+    const modStatus = modules[modId] ??= emptyModStatus();
+    for (const flow of node.flows ?? []) {
+      const flowBroken = [];
+      const flowDirty = check(flow.evidenceFiles ?? [], modId, flowBroken, { flowId: flow.id });
+      const stepDirty = (flow.steps ?? []).some(step => nodes[step.nodeId]?.dirty);
+      if (flowDirty || stepDirty) modStatus.affectedFlows.push(flow.id);
     }
   }
 

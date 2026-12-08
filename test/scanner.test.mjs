@@ -380,7 +380,10 @@ test('Schema v2 evidence status tracks broken evidence, uncovered added files, a
       'mod:api': {
         name: 'API', role: 'process', moduleId: 'api',
         children: ['st:api:start', 'st:api:stop'],
-        flows: [{ id: 'run', name: 'Run', steps: [{ order: 1, nodeId: 'st:api:start' }], evidenceFiles: ['src/action.ts'] }],
+        flows: [
+          { id: 'run', name: 'Run', steps: [{ order: 1, nodeId: 'st:api:start' }], evidenceFiles: ['src/action.ts'] },
+          { id: 'step-only', name: 'StepOnly', steps: [{ order: 1, nodeId: 'st:api:start' }] },
+        ],
       },
       'st:api:start': { name: 'Start', role: 'station', evidenceFiles: ['src/entry.js'] },
       'st:api:stop': { name: 'Stop', role: 'station', evidenceFiles: ['src/moved.js'] },
@@ -392,8 +395,14 @@ test('Schema v2 evidence status tracks broken evidence, uncovered added files, a
   assert.equal(status.nodes.root.brokenEvidence[0].file, 'src/missing.ts');
   assert.deepEqual(status.modules.api.uncoveredAddedFiles, ['src/new.ts']);
   assert.deepEqual(status.modules.api.dirtyStations, ['st:api:start', 'st:api:stop']);
-  assert.deepEqual(status.modules.api.affectedFlows, ['run']);
+  assert.deepEqual(status.modules.api.affectedFlows, ['run', 'step-only']);
   assert.equal(status.modules.api.brokenEvidence[0].reason, 'missing');
   // Unmapped territory should flag tracked source dir `scripts` and NOT `docs`.
   assert.deepEqual(result.unmappedTerritories.map(u => u.path), ['scripts']);
+  // Verify validate deduplicates broken_evidence & stale_evidence across nodes and modules.
+  const model = compileFractalModel(result);
+  const movedBroken = model.validation.warnings.filter(w => w.code === 'broken_evidence' && w.file === 'src/moved.js');
+  assert.equal(movedBroken.length, 1, 'broken_evidence must not be duplicated between node and module');
+  const apiStale = model.validation.warnings.filter(w => w.code === 'stale_evidence' && w.moduleId === 'api');
+  assert.equal(apiStale.length, 1, 'stale_evidence must not be duplicated for the same broken child');
 });

@@ -181,19 +181,20 @@ async function createWebTreeSitterRuntime(options = {}) {
     wasmDir = path.join(path.dirname(pkgPath), 'out');
   }
 
-  const languageCache = new Map();
-  const parser = new Parser();
+  // Cache a dedicated Parser instance per language so concurrent Promise.all extraction is race-free.
+  const parserCache = new Map();
 
   return async function parse(lang, source) {
     const wasmName = WASM_FILES[lang];
     if (!wasmName) return null;
-    if (!languageCache.has(lang)) {
+    if (!parserCache.has(lang)) {
       const Language = Parser.Language ?? webTreeSitter.Language;
       const loaded = await Language.load(path.join(wasmDir, wasmName));
-      languageCache.set(lang, loaded);
+      const langParser = new Parser();
+      langParser.setLanguage(loaded);
+      parserCache.set(lang, langParser);
     }
-    parser.setLanguage(languageCache.get(lang));
-    return parser.parse(source);
+    return parserCache.get(lang).parse(source);
   };
 }
 

@@ -120,7 +120,10 @@ async function main([command, ...args]) {
   if (command === 'context') {
     const budget = values.budget !== undefined ? Number(values.budget) : 6000;
     if (!Number.isInteger(budget) || budget < 256) throw new Error('Expected --budget >= 256');
-    const ctx = buildAgentContext(projectRoot, { archDir, focus: values.focus ?? null, budget });
+    const facts = fs.existsSync(path.join(archDir, 'facts.json'))
+      ? undefined
+      : (await scanProject(projectRoot, { archDir, write: false })).facts;
+    const ctx = buildAgentContext(projectRoot, { archDir, focus: values.focus ?? null, budget, facts });
     if (values.json) return console.log(JSON.stringify(ctx, null, 2));
     console.log(`focus=${ctx.focus} mode=${ctx.mode} scaffolded=${ctx.scaffolded} tokens~${ctx.budget.estimatedTokens}/${ctx.budget.maxTokens} truncated=${ctx.budget.truncatedCount}`);
     console.log(`validation: ok=${ctx.validation.ok} errors=${ctx.validation.errors.length} warnings=${ctx.validation.warnings.length}`);

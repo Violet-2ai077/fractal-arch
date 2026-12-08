@@ -71,6 +71,7 @@ export function createViewerState() {
     edgeOffsets: {},
     labelOffsets: {},
     expandedPairs: {},
+    parseError: null,
   };
 }
 

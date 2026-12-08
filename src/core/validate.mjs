@@ -231,16 +231,44 @@ export function validateFractalModel(model, {
     }
   }
 
-  for (const [moduleId, status] of Object.entries(evidenceStatus.modules ?? {})) {
-    const nodeId = mappedModules.get(moduleId)?.id;
-    for (const item of status.brokenEvidence ?? []) {
-      report(warnings, 'broken_evidence', nodeId, { moduleId, ...item });
-    }
-    if (status.stale) report(warnings, 'stale_evidence', nodeId, { moduleId });
-  }
+  const seenBroken = new Set();
+  const reportedStaleNodes = new Set();
+  const staleModulesFromNodes = new Set();
+  const brokenKey = (targetNodeId, item) => JSON.stringify([targetNodeId ?? null, item.file ?? null, item.reason ?? null]);
+
   for (const [nodeId, status] of Object.entries(evidenceStatus.nodes ?? {})) {
-    for (const item of status.brokenEvidence ?? []) report(warnings, 'broken_evidence', nodeId, item);
-    if (status.stale) report(warnings, 'stale_evidence', nodeId);
+    const modId = nodes[nodeId]?.moduleId ?? undefined;
+    for (const item of status.brokenEvidence ?? []) {
+      const targetId = item.nodeId ?? nodeId;
+      const key = brokenKey(targetId, item);
+      if (seenBroken.has(key)) continue;
+      seenBroken.add(key);
+      report(warnings, 'broken_evidence', targetId, { ...(modId && { moduleId: modId }), ...item });
+    }
+    if (status.stale && !reportedStaleNodes.has(nodeId)) {
+      reportedStaleNodes.add(nodeId);
+      if (modId) staleModulesFromNodes.add(modId);
+      report(warnings, 'stale_evidence', nodeId, modId ? { moduleId: modId } : {});
+    }
+  }
+  for (const [moduleId, status] of Object.entries(evidenceStatus.modules ?? {})) {
+    const modNodeId = mappedModules.get(moduleId)?.id;
+    let addedModuleBroken = false;
+    for (const item of status.brokenEvidence ?? []) {
+      const targetId = item.nodeId ?? modNodeId;
+      const key = brokenKey(targetId, item);
+      if (seenBroken.has(key)) continue;
+      seenBroken.add(key);
+      addedModuleBroken = true;
+      report(warnings, 'broken_evidence', targetId, { moduleId, ...item });
+    }
+    const moduleOwnStale = addedModuleBroken ||
+      (status.uncoveredAddedFiles?.length ?? 0) >= 3 ||
+      !staleModulesFromNodes.has(moduleId);
+    if (status.stale && moduleOwnStale && !reportedStaleNodes.has(modNodeId)) {
+      if (modNodeId) reportedStaleNodes.add(modNodeId);
+      report(warnings, 'stale_evidence', modNodeId, { moduleId });
+    }
   }
   for (const territory of unmappedTerritories ?? []) {
     warnings.push({

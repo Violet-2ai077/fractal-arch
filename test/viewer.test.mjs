@@ -242,3 +242,44 @@ test('standalone shortcuts bind to window without requiring initial canvas focus
   assert.equal(std.isFullscreen(), true);
   std.destroy();
 });
+
+test('active SSE parse-error banner persists across interactive renders and clears only on update/recovery', async t => {
+  setupDom(t);
+  const { mountFractalViewer } = await import('../src/viewer/embed.js');
+
+  const origFetch = globalThis.fetch;
+  const origES = globalThis.EventSource;
+  let lastES = null;
+  globalThis.fetch = async () => ({ ok: true, json: async () => sampleModel() });
+  globalThis.EventSource = class MockEventSource {
+    constructor(url) { this.url = url; lastES = this; }
+    close() { this.closed = true; }
+  };
+  t.after(() => {
+    globalThis.fetch = origFetch;
+    globalThis.EventSource = origES;
+  });
+
+  const host = document.createElement('div');
+  document.body.append(host);
+  const viewer = mountFractalViewer(host, { apiBase: 'http://localhost', enableSse: true });
+  await new Promise(r => setTimeout(r, 20));
+  assert.ok(lastES, 'EventSource should be connected');
+
+  // 1. SSE delivers parse-error -> banner shown
+  lastES.onmessage({ data: JSON.stringify({ type: 'parse-error', message: 'Unexpected token at line 4' }) });
+  assert.ok(host.querySelector('.parse-error-banner')?.textContent.includes('Unexpected token'));
+
+  // 2. User interacts with filter / selects a node (triggers render()) -> banner MUST NOT be cleared!
+  const filter = host.querySelector('[data-role="filter"]');
+  filter.value = 'primary';
+  filter.dispatchEvent(new window.Event('change'));
+  assert.ok(host.querySelector('.parse-error-banner')?.textContent.includes('Unexpected token'), 'parse-error banner must persist across UI render');
+
+  // 3. SSE delivers update -> banner clears on recovery
+  lastES.onmessage({ data: JSON.stringify({ type: 'update', changed: ['fractal.json'] }) });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(host.querySelector('.parse-error-banner'), null, 'parse-error banner should clear after SSE update recovery');
+
+  viewer.destroy();
+});

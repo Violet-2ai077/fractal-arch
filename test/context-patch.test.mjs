@@ -131,4 +131,13 @@ test('skill module and CLI commands (context, patch --batch, skill --print/--ins
 
   const valRes = JSON.parse(runCli(['validate', root, '--arch-dir', 'custom-arch', '--strict', '--json']));
   assert.equal(valRes.ok, true);
+
+  // Fresh clone scenario: delete facts.json and run `context` -> must auto-scan in-memory and populate moduleFacts.
+  const factsPath = path.join(root, 'custom-arch', 'facts.json');
+  fs.rmSync(factsPath);
+  assert.equal(fs.existsSync(factsPath), false);
+  const freshCtx = JSON.parse(runCli(['context', root, '--arch-dir', 'custom-arch', '--focus', 'mod:app', '--json']));
+  assert.equal(fs.existsSync(factsPath), false, 'context fallback scan should remain read-only');
+  assert.ok(freshCtx.moduleFacts.files.includes('src/app/index.ts'));
+  assert.ok(freshCtx.moduleFacts.crossModuleEdges.some(e => e.id === 'app->lib'));
 });

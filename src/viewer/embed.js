@@ -157,14 +157,17 @@ export function mountFractalViewer(container, options = {}) {
     } catch {}
   }
 
-  function renderParseError(message) {
+  function renderParseError(message = state.parseError) {
     let banner = root.querySelector('.parse-error-banner');
     if (!message) { banner?.remove(); return; }
     if (!banner) {
       banner = el('div', undefined, 'overlay-banner parse-error-banner');
       $('viewport').append(banner);
     }
-    banner.replaceChildren(el('strong', 'JSON 解析错误'), el('span', message), button('×', () => banner.remove(), 'overlay-dismiss'));
+    banner.replaceChildren(el('strong', 'JSON 解析错误'), el('span', message), button('×', () => {
+      state.parseError = null;
+      banner.remove();
+    }, 'overlay-dismiss'));
   }
 
   function renderOverlay() {
@@ -394,7 +397,7 @@ export function mountFractalViewer(container, options = {}) {
       inspectorApi.renderInspector();
       return;
     }
-    renderParseError(null);
+    renderParseError(state.parseError);
     canvasApi.renderCanvas();
     inspectorApi.renderInspector();
     renderStory();
@@ -409,6 +412,7 @@ export function mountFractalViewer(container, options = {}) {
     if (!res.ok) throw new Error('架构模型加载失败');
     const model = await res.json();
     if (seq !== refreshSeq) return;
+    state.parseError = null;
     setModel(model);
   }
 
@@ -508,11 +512,22 @@ export function mountFractalViewer(container, options = {}) {
       let payload = null;
       try { payload = JSON.parse(ev.data); } catch {}
       if (payload?.type === 'parse-error') {
-        if (!destroyed) renderParseError(payload.message || '配置文件解析错误，已保留上一个有效快照');
+        if (!destroyed) {
+          state.parseError = payload.message || '配置文件解析错误，已保留上一个有效快照';
+          renderParseError(state.parseError);
+        }
         return;
       }
-      if (!destroyed) renderParseError(null);
-      refresh().catch(error => { if (!destroyed) renderParseError(error.message); });
+      if (!destroyed) {
+        state.parseError = null;
+        renderParseError(null);
+      }
+      refresh().catch(error => {
+        if (!destroyed) {
+          state.parseError = error.message;
+          renderParseError(state.parseError);
+        }
+      });
     };
   }
 

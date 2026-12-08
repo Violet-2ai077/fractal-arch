@@ -44,12 +44,13 @@ export function buildAgentContext(projectRoot = '.', {
   archDir,
   focus = null,
   budget = 6000,
+  facts: providedFacts = null,
 } = {}) {
   const root = fs.realpathSync(projectRoot);
   const resolvedArch = path.resolve(root, archDir ?? '.arch');
   const maxTokens = Number.isInteger(budget) && budget >= 256 ? budget : 6000;
 
-  const facts = readJsonOptional(path.join(resolvedArch, 'facts.json'), null);
+  const facts = providedFacts ?? readJsonOptional(path.join(resolvedArch, 'facts.json'), null);
   const config = readJsonOptional(path.join(resolvedArch, 'arch.config.json'), {});
   const rawSpec = readJsonOptional(path.join(resolvedArch, 'fractal.json'), null);
   const model = loadFractalModel(resolvedArch, { projectRoot: root, facts: facts ?? undefined });

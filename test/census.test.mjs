@@ -104,3 +104,20 @@ test('multi-subproject repo with stray vendored Python package supports exclude 
   assert.equal(model.nodes['mod:postgres'].dbBay, 'postgres');
   assert.deepEqual(model.nodes['mod:postgres'].children, []);
 });
+
+test('non-git workspace containing nested git subrepo respects subrepo .gitignore in root stats', t => {
+  const { root, put, git } = makeRepo(t);
+  put('service-a/.gitignore', 'secret_build/\n');
+  put('service-a/app.ts', 'export const a = 1;');
+  put('service-a/secret_build/generated.ts', 'export const noise = 1;');
+  git('service-a', 'init', '-q');
+  git('service-a', 'config', 'user.email', 'test@example.com');
+  git('service-a', 'config', 'user.name', 'Test');
+  git('service-a', 'add', '.gitignore', 'app.ts');
+
+  const census = censusProject(root, { depth: 2 });
+  const rootEntry = census.directories.find(d => d.path === '.');
+  assert.equal(rootEntry.trackedFiles, 2);
+  assert.equal(rootEntry.untrackedFiles, 0);
+  assert.ok(!rootEntry.sampleFiles.some(f => f.includes('secret_build')));
+});

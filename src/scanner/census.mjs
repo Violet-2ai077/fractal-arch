@@ -158,6 +158,7 @@ export function censusProject(projectRoot = '.', {
 
   function diskWalkFiles(absDir, relDir) {
     const files = [];
+    const trackedSet = new Set();
     let truncated = false;
     const stack = [[absDir, relDir]];
     while (stack.length) {
@@ -178,20 +179,30 @@ export function censusProject(projectRoot = '.', {
         if (totalWalked > maxTotalWalk) {
           truncated = true;
           globalTruncated = true;
-          return { files, truncated };
+          return { files: files.sort(), trackedSet, truncated };
         }
         if (entry.isSymbolicLink()) continue;
         const childRel = curRel === '.' ? entry.name : curRel + '/' + entry.name;
         if (isArchDir(childRel)) continue;
         if (entry.isDirectory()) {
           if (UNIVERSAL_SKIP_DIRS.has(entry.name)) continue;
-          stack.push([path.join(curAbs, entry.name), childRel]);
+          const childAbs = path.join(curAbs, entry.name);
+          // Delegate nested Git sub-repositories to git ls-files so their .gitignore is respected.
+          if (fs.existsSync(path.join(childAbs, '.git'))) {
+            const subRepo = loadRepo(childAbs);
+            for (const f of subRepo.allFiles) {
+              files.push(f);
+              if (subRepo.trackedSet.has(f)) trackedSet.add(f);
+            }
+            continue;
+          }
+          stack.push([childAbs, childRel]);
         } else if (entry.isFile()) {
           files.push(childRel);
         }
       }
     }
-    return { files: files.sort(), truncated };
+    return { files: files.sort(), trackedSet, truncated };
   }
 
   const directories = [];
@@ -243,7 +254,7 @@ export function censusProject(projectRoot = '.', {
     } else {
       const walked = diskWalkFiles(absDir, relDir);
       dirTruncated ||= walked.truncated;
-      stats = directoryStats(relDir, walked.files, new Set());
+      stats = directoryStats(relDir, walked.files, walked.trackedSet);
     }
 
     const record = {
