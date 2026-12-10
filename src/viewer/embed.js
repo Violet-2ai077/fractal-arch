@@ -1,4 +1,4 @@
-import { tracePortPath } from '../core/layout.mjs';
+import { hasCompoundDomains, shouldDefaultCompoundOverview, tracePortPath } from '../core/layout.mjs';
 import {
   button,
   createViewerState,
@@ -6,6 +6,7 @@ import {
   currentFlow,
   currentNode,
   el,
+  hasCustomLayout,
 } from './state.js';
 import { createCanvasRenderer } from './canvas.js';
 import { createMatrixRenderer } from './matrix.js';
@@ -45,14 +46,17 @@ export function mountFractalViewer(container, options = {}) {
         <option value="primary">核心主干</option>
         <option value="fact">实证 FACT</option>
         <option value="inference">推导 INFERENCE</option>
+        <option value="relay">边界委派 RELAY</option>
         <option value="debt">治理债 DEBT</option>
         <option value="gaps">缺口与冲突 GAPS</option>
       </select>
       <select data-role="concept" aria-label="概念防线投影"><option value="">概念防线投影…</option></select>
       <div class="view-switch" role="group" aria-label="视图模式">
+        <button data-role="view-compound" type="button" hidden>透视全景</button>
         <button data-role="view-diagram" class="active" type="button">架构图</button>
         <button data-role="view-matrix" type="button">交互矩阵</button>
       </div>
+      <button data-role="wiring-toggle" title="主干视图隐藏次要引用与高扇出委派线；全量配线显示全部静态依赖">主干视图</button>
       <button data-role="bundle-toggle" title="合并同向多条连线，点击通道或进入内部可查看完整端口明细">合并通道</button>
       <button data-role="reset-layout" hidden>↺ 重置布局</button>
       <button data-role="fullscreen" title="全屏查看 (F)" aria-pressed="false">全屏</button>
@@ -68,16 +72,23 @@ export function mountFractalViewer(container, options = {}) {
       <div data-role="matrix-view" class="matrix-view" hidden></div>
       <svg data-role="canvas" xmlns="http://www.w3.org/2000/svg"><g data-role="scene"></g></svg>
       <div class="canvas-hint">左键拖卡片/连线/标签 · 右键拖动画布 · 右键/点空白退回全局 · 滚轮缩放 · 双击进入/空白适配</div>
+      <div data-role="backbone-pill" class="backbone-pill" hidden></div>
       <div data-role="story" class="story" hidden></div>
       <div data-role="legend-panel" class="legend" hidden></div>
     </section>
     <aside data-role="drawer">
-      <div class="tabs">
-        <button data-role="inspect-tab" class="active">当前检视</button>
-        <button data-role="truth-tab">真相与变更</button>
-        <button data-role="close-drawer" aria-label="关闭检视">×</button>
+      <div data-role="drawer-resizer" class="drawer-resizer" title="拖拽调整宽度（双击复位）"></div>
+      <div class="drawer-inner">
+        <div class="tabs">
+          <button data-role="inspect-tab" class="active">当前检视</button>
+          <button data-role="truth-tab">真相与变更</button>
+          <button data-role="close-drawer" aria-label="关闭检视">×</button>
+        </div>
+        <div class="drawer-scroll">
+          <div data-role="evidence-panel" class="evidence-panel" hidden></div>
+          <div data-role="inspector"></div>
+        </div>
       </div>
-      <div data-role="inspector"></div>
     </aside>
   </main>`;
   container.replaceChildren(root);
@@ -224,15 +235,21 @@ export function mountFractalViewer(container, options = {}) {
 
   function select(type, data, ownerNodeId = '$self', side = 'in') {
     state.selected = type === 'port' ? { type, ownerNodeId, portId: data.id, side } : { type, id: data.id };
+    state.hoveredLinkId = null;
     state.tab = 'inspect';
     if (type === 'node') options.onSelectNode?.(data);
     $('drawer').classList.remove('hidden');
-    for (const g of $('scene').querySelectorAll('.block, .terminal')) {
-      g.classList.toggle('selected', type === 'node'
-        ? g.dataset.node === data.id
-        : type === 'port' && ownerNodeId === '$self' && g.dataset.port === data.id && g.dataset.direction === (side === 'in' ? 'from' : 'to'));
+    if (state.layout?.backbone && (type === 'node' || type === 'port')) {
+      canvasApi.renderCanvas();
+      transform();
+    } else {
+      for (const g of $('scene').querySelectorAll('.block, .terminal')) {
+        g.classList.toggle('selected', type === 'node'
+          ? g.dataset.node === data.id
+          : type === 'port' && ownerNodeId === '$self' && g.dataset.port === data.id && g.dataset.direction === (side === 'in' ? 'from' : 'to'));
+      }
+      canvasApi.highlight(null);
     }
-    canvasApi.highlight(null);
     inspectorApi.renderInspector();
   }
 
@@ -264,6 +281,7 @@ export function mountFractalViewer(container, options = {}) {
     state.flow = null;
     state.selected = null;
     state.hover = null;
+    state.hoveredLinkId = null;
     state.step = 0;
     if (push) syncHash();
     render(true);
@@ -336,6 +354,7 @@ export function mountFractalViewer(container, options = {}) {
     const cur = currentNode(state);
     const f = currentFlow(state);
     bar.hidden = !f && !state.peel;
+    $('viewport').classList.toggle('has-story', !bar.hidden);
     if (state.peel) {
       bar.replaceChildren();
       const p = state.peel;
@@ -372,14 +391,32 @@ export function mountFractalViewer(container, options = {}) {
 
   function applyViewMode() {
     const matrix = state.viewMode === 'matrix';
+    const supportsCompound = hasCompoundDomains(state.model, state.id);
+    const compoundPref = state.compoundOverview ?? shouldDefaultCompoundOverview(state.model, state.id);
+    const compoundActive = !matrix && supportsCompound && compoundPref && !state.peel;
     $('canvas').style.display = matrix ? 'none' : '';
     $('matrix-view').hidden = !matrix;
     root.querySelector('.canvas-hint').hidden = matrix;
+    for (const role of ['wiring-toggle', 'bundle-toggle', 'fit', 'minus', 'plus', 'legend']) {
+      const btn = $(role);
+      if (btn) btn.hidden = matrix;
+    }
+    if ($('bundle-toggle') && compoundActive) $('bundle-toggle').hidden = true;
+    if ($('backbone-pill')) $('backbone-pill').hidden = matrix || !(state.layout?.hiddenLinkCount > 0);
     if (matrix) {
+      $('reset-layout').hidden = true;
       $('legend-panel').hidden = true;
       renderMatrix();
+    } else {
+      $('reset-layout').hidden = !hasCustomLayout(state);
     }
-    $('view-diagram').classList.toggle('active', !matrix);
+    const compBtn = $('view-compound');
+    if (compBtn) {
+      compBtn.hidden = !supportsCompound;
+      compBtn.classList.toggle('active', compoundActive);
+    }
+    $('view-diagram').textContent = supportsCompound ? '域折叠' : '架构图';
+    $('view-diagram').classList.toggle('active', !matrix && !compoundActive);
     $('view-matrix').classList.toggle('active', matrix);
   }
 

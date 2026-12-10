@@ -114,12 +114,12 @@ export default function () {
     plugins: ['./local-plugin.mjs'],
   }));
 
-  // Without allowPlugins -> blocked safely
+  // Without allowPlugins -> external plugin is blocked safely (warning emitted; built-in Tier-0 Go/Rust still runs)
   const blocked = await scanProject(root, { write: false });
   assert.equal(blocked.pluginWarnings.length, 1);
-  assert.equal(blocked.graph.edges.length, 0);
+  assert.equal(blocked.pluginWarnings[0].code, 'plugin_blocked');
 
-  // With allowPlugins -> Go and Rust cross-module FACT edges extracted!
+  // With allowPlugins -> Tree-sitter override plugin runs cleanly and produces Go and Rust cross-module FACT edges!
   const result = await scanProject(root, { init: true, allowPlugins: true });
   assert.equal(result.pluginWarnings.length, 0);
   assert.ok(result.graph.edges.some(e => e.id === 'gateway->billing' && e.runtimeCount === 1), 'expected Go edge gateway->billing');
@@ -131,6 +131,47 @@ export default function () {
   const rsLink = model.nodes.system.links.find(l => l.coveredEdges?.includes('cli->engine'));
   assert.equal(goLink.epistemic.kind, 'FACT');
   assert.equal(rsLink.epistemic.kind, 'FACT');
+});
+
+test('non-builtin language plugin (.kt) produces zero edges when blocked without --allow-plugins', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fractal-kt-block-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const put = (rel, text) => {
+    const dest = path.join(root, rel);
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, text);
+  };
+  put('svc-a/App.kt', 'import com.demo.b.Helper\nfun main() {}\n');
+  put('svc-b/Helper.kt', 'package com.demo.b\nclass Helper\n');
+  put('kt-plugin.mjs', `
+    export default {
+      name: 'kt-plugin',
+      extensions: ['.kt'],
+      extractFile(file, source) {
+        const imports = [...source.matchAll(/import\\s+([\\w.]+)/g)].map(m => ({ specifier: m[1], line: 1 }));
+        return { imports };
+      },
+      resolveImport(file, imp) {
+        return imp.specifier.startsWith('com.demo.b') ? { moduleId: 'b', file: 'svc-b/Helper.kt' } : null;
+      },
+    };
+  `);
+  put('.arch/arch.config.json', JSON.stringify({
+    schemaVersion: 2,
+    projectName: 'kt-demo',
+    modules: [
+      { id: 'a', paths: ['svc-a'] },
+      { id: 'b', paths: ['svc-b'] },
+    ],
+    exclude: [{ path: 'kt-plugin.mjs', reason: 'plugin' }],
+    plugins: ['./kt-plugin.mjs'],
+  }));
+  const blocked = await scanProject(root, { write: false });
+  assert.equal(blocked.pluginWarnings.length, 1);
+  assert.equal(blocked.graph.edges.length, 0);
+  const allowed = await scanProject(root, { write: false, allowPlugins: true });
+  assert.equal(allowed.pluginWarnings.length, 0);
+  assert.ok(allowed.graph.edges.some(e => e.id === 'a->b'));
 });
 
 test('createTreeSitterPlugin exports valid ExtractorPlugin metadata', () => {

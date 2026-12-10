@@ -189,8 +189,12 @@ function buildImportResolver(root, modules, records, plugins) {
     const member = entry.member;
     const ext = path.posix.extname(file).toLowerCase();
 
-    for (const plugin of pluginResolvers) {
-      if (!plugin.extensions.includes(ext)) continue;
+    const matchingResolvers = pluginResolvers.filter(plugin => plugin.extensions.includes(ext));
+    const externalOverrideResolvers = matchingResolvers.filter(plugin => !plugin.builtin && plugin.mode === 'override');
+    const activeResolvers = externalOverrideResolvers.length
+      ? [...externalOverrideResolvers, ...matchingResolvers.filter(plugin => !plugin.builtin && plugin.mode === 'augment')]
+      : matchingResolvers;
+    for (const plugin of activeResolvers) {
       const custom = plugin.resolveImport(file, entry, resolveCtx);
       if (custom?.moduleId) return custom;
     }
@@ -502,9 +506,14 @@ export async function projectScanGraph(root, config, records, git, owner, plugin
       const sample = (ref.samplesByKind.write ?? ref.samplesByKind.read ?? ref.samplesByKind.fn)?.[0];
       if (object.bay && sample) connect(moduleId, object.bay, 'database', sample.file, object.definedIn, sample.line, object.name);
       if (!ref.counts.write) continue;
+      // Do not emit an inverted owner -> reader shared-db edge when the writer already owns the DDL bay
+      // (readers already depend on the bay via reader -> owner `database`).
+      if (object.bay && object.bay === moduleId) continue;
       for (const [reader, reads] of users) {
+        if (reader === moduleId || (object.bay && reader === object.bay)) continue;
         if (reads.counts.read) {
-          connect(moduleId, reader, 'shared-db', sample.file, reads.samplesByKind.read[0].file, sample.line, object.name);
+          const readSample = reads.samplesByKind.read[0];
+          connect(reader, moduleId, 'shared-db', readSample.file, sample.file, readSample.line, object.name);
         }
       }
     }

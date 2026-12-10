@@ -1,15 +1,18 @@
 import {
   decodeDisplayText,
+  hasCompoundDomains,
+  layoutCompoundOverview,
   layoutLevel,
   separateLabels,
+  shouldDefaultCompoundOverview,
   truncateVisual,
   visualUnits,
   wrapVisualLines,
 } from '../core/layout.mjs';
 import {
   MEDIA_VARS,
+  conceptMatchKind,
   conceptMatches,
-  currentConcept,
   currentFlow,
   currentNode,
   hasCustomLayout,
@@ -43,10 +46,19 @@ export function createCanvasRenderer(ctx) {
     if (isDraggingMoved() && !force) return;
     if (!state.layout) return;
     const selected = resolvedSelection(state);
-    if (hover?.type === 'link' && selected && selected.type !== 'link') {
+    // Decouple primary focus (selected node) from sub-hover (hovered link) so hovering a wire or
+    // Inspector contract row highlights that specific edge & label without dropping node selection.
+    if (hover?.type === 'link' && selected && selected.type === 'node') {
+      state.hoveredLinkId = hover.data?.id ?? hover.id ?? null;
       state.hover = null;
-      if (!force) return;
+    } else if (hover === null && selected && selected.type === 'node') {
+      state.hoveredLinkId = null;
+      state.hover = null;
+    } else if (hover?.type === 'link' && selected && selected.type !== 'link') {
+      state.hoveredLinkId = hover.data?.id ?? hover.id ?? null;
+      state.hover = null;
     } else {
+      state.hoveredLinkId = hover?.type === 'link' ? (hover.data?.id ?? null) : null;
       state.hover = hover;
     }
     const focus = state.hover || selected;
@@ -56,26 +68,47 @@ export function createCanvasRenderer(ctx) {
     const scene = $('scene');
     scene.classList.toggle('calm-canvas', calmMode);
     const projection = peelProjection(state);
+    const flowLinkIds = curFlow ? new Set([...curFlow.steps.map(s => s.linkId), curFlow.outputLinkId].filter(Boolean)) : null;
+    const linkMatchesFlow = link => (link.members || [link]).some(m =>
+      flowLinkIds.has(m.id) || (m.sourceLinkId && flowLinkIds.has(m.sourceLinkId)));
     const activeLinks = state.layout.links.filter(link => visibleLink(state, link) && (
       state.peel ? projection.links.has(link.id) : state.concept ? false :
-        matches(link) && (!curFlow || (curFlow.outputLinkId === link.id || curFlow.steps.some(step => step.linkId === link.id)))
+        matches(link) && (!curFlow || linkMatchesFlow(link))
     ));
     const activeIds = new Set(activeLinks.map(link => link.id));
 
     for (const g of scene.querySelectorAll('.edge')) {
       const active = activeIds.has(g.dataset.link);
+      const isSubHovered = Boolean(state.hoveredLinkId && g.dataset.link === state.hoveredLinkId);
       g.classList.toggle('fade', !active);
       const sem = g.dataset.semantic;
       const calmArrow = sem === 'in' ? 'calm-in' : sem === 'out' ? 'calm-out' : sem === 'store' ? 'calm-store' : 'calm';
       g.querySelector('.edge-path')?.setAttribute('marker-end', `url(#${instanceId}-arrow-${calmMode && sem !== 'debt' ? calmArrow : g.dataset.medium})`);
-      g.classList.toggle('edge-active', !!focus && active);
+      g.classList.toggle('edge-active', (!!focus && active && !state.hoveredLinkId) || isSubHovered);
+      g.classList.toggle('edge-hovered', isSubHovered);
     }
 
-    const showFullLabels = state.layout.links.length <= 10 || Boolean(focus || curFlow || state.peel);
+    // Show concise labels by default whenever visible links <= 14 (such as Backbone mode) so diagrams speak without clicking!
+    const showFullLabels = state.layout.links.length <= 14 || Boolean(focus || curFlow || state.peel);
+    let labelAllowedIds = activeIds;
+    if (!focus && !curFlow && !state.peel && state.layout.backbone) {
+      // In calm Backbone mode, keep peer backbone labels visible and skip noisy RELAY labels unless hovered.
+      labelAllowedIds = new Set(activeLinks.filter(l => l.epistemic?.kind !== 'RELAY').slice(0, 12).map(l => l.id));
+    } else if (focus?.type === 'node' && !curFlow && !state.peel && activeLinks.length > 6) {
+      const ranked = [...activeLinks].sort((a, b) =>
+        (a.epistemic?.kind === 'RELAY' ? 0 : 1) < (b.epistemic?.kind === 'RELAY' ? 0 : 1) ? 1
+          : (a.epistemic?.kind === 'RELAY' ? 0 : 1) > (b.epistemic?.kind === 'RELAY' ? 0 : 1) ? -1
+            : (b.evidenceWeight || 0) - (a.evidenceWeight || 0));
+      labelAllowedIds = new Set(ranked.slice(0, 4).map(l => l.id));
+      if (state.hoveredLinkId && activeIds.has(state.hoveredLinkId)) labelAllowedIds.add(state.hoveredLinkId);
+    }
+
     const customLabels = state.labelOffsets[state.id] || {};
     const visibleLabels = [];
     for (const label of scene.querySelectorAll('.edge-label-group, .bundle-pill')) {
-      const visible = activeIds.has(label.dataset.link) && showFullLabels;
+      const isPill = label.classList.contains('bundle-pill');
+      const allowed = isPill ? activeIds.has(label.dataset.link) : labelAllowedIds.has(label.dataset.link);
+      const visible = allowed && showFullLabels;
       label.style.display = visible ? '' : 'none';
       label._leader?.setAttribute('visibility', 'hidden');
       if (!visible) continue;
@@ -98,7 +131,8 @@ export function createCanvasRenderer(ctx) {
       g.classList.toggle('role-target', focus?.type === 'link' && focus.data.to.node === g.dataset.node);
       const related = activeLinks.some(link => link.from.node === g.dataset.node || link.to.node === g.dataset.node);
       const direct = focus?.type === 'node' && focus.data.id === g.dataset.node;
-      const inFlow = curFlow?.steps.some(step => step.nodeId === g.dataset.node);
+      const inFlow = curFlow?.steps.some(step =>
+        step.nodeId === g.dataset.node || (state.layout?.compound && state.model.nodes[g.dataset.node]?.parentId === step.nodeId));
       g.classList.toggle('overlay-dim', !!overlay?.dimUnmatched && !overlay.highlightedNodeIds?.includes(g.dataset.node));
       g.classList.toggle('fade', state.peel
         ? !projection.nodes.has(g.dataset.node)
@@ -120,23 +154,76 @@ export function createCanvasRenderer(ctx) {
   function renderCanvas({ fastPreview = false } = {}) {
     const cur = currentNode(state);
     if (!cur) return;
+    const f = currentFlow(state);
+    const compoundPref = state.compoundOverview ?? shouldDefaultCompoundOverview(state.model, state.id);
+    const useCompound = compoundPref && hasCompoundDomains(state.model, state.id) && !state.peel;
     const preferredBundle = state.bundled[state.id] ?? (cur.role === 'system' || (cur.links?.length ?? 0) > 14);
-    const bundled = preferredBundle && !state.flow && !state.peel && state.filter === 'all';
-    const l = state.layout = layoutLevel(state.model, state.id, {
-      bundled,
-      fastPreview,
-      offsets: state.nodeOffsets[state.id],
-      edgeOffsets: state.edgeOffsets[state.id],
-      expandedPairs: state.expandedPairs[state.id],
-    });
+    const defaultBackbone = useCompound || (cur.links?.length ?? 0) > 18;
+    const preferredWiring = state.wiringMode[state.id] ?? (defaultBackbone ? 'backbone' : 'full');
+    const backbone = preferredWiring === 'backbone' && !f && !state.peel && state.filter === 'all';
+    const selectedNow = resolvedSelection(state);
+    const revealNodeId = backbone && selectedNow?.type === 'node' ? selectedNow.data?.id : null;
+    const revealPortId = backbone && selectedNow?.type === 'port' && selectedNow.ownerNodeId === '$self' ? selectedNow.portId : null;
+    // Decouple compactCards from bundled: Flow mode keeps cards compact while expanding only flow-participating pairs.
+    const bundled = useCompound || (f ? true : (preferredBundle && !state.peel && state.filter === 'all'));
+    const compactCards = useCompound || (f ? true : bundled);
+    const expandedPairs = new Set(state.expandedPairs[state.id] || []);
+    if (f && !useCompound) {
+      const flowIds = new Set([...f.steps.map(s => s.linkId), f.outputLinkId].filter(Boolean));
+      for (const link of cur.links ?? []) {
+        if (flowIds.has(link.id)) expandedPairs.add(`${link.from.node}=>${link.to.node}`);
+      }
+    }
+    const l = state.layout = useCompound
+      ? layoutCompoundOverview(state.model, state.id, {
+          backbone,
+          revealNodeId,
+          revealPortId,
+          fastPreview,
+          offsets: state.nodeOffsets[state.id],
+          edgeOffsets: state.edgeOffsets[state.id],
+        })
+      : layoutLevel(state.model, state.id, {
+          bundled,
+          backbone,
+          revealNodeId,
+          revealPortId,
+          compactCards,
+          fastPreview,
+          offsets: state.nodeOffsets[state.id],
+          edgeOffsets: state.edgeOffsets[state.id],
+          expandedPairs,
+        });
     const scene = $('scene');
     scene.replaceChildren();
+
+    const wiringBtn = $('wiring-toggle');
+    if (wiringBtn) {
+      wiringBtn.textContent = backbone ? '主干视图' : '全量配线';
+      wiringBtn.classList.toggle('active', backbone);
+      wiringBtn.disabled = !!(state.flow || state.peel || state.filter !== 'all');
+    }
+    const pill = $('backbone-pill');
+    if (pill) {
+      if (backbone && l.hiddenLinkCount > 0 && state.viewMode === 'diagram') {
+        pill.hidden = false;
+        pill.replaceChildren(
+          document.createTextNode(`主干视图 · 已收纳 ${l.hiddenLinkCount} 条次要引用与委派 `),
+        );
+        const expandBtn = document.createElement('button');
+        expandBtn.textContent = '展开全量';
+        expandBtn.onclick = () => { state.wiringMode[state.id] = 'full'; renderCanvas(); };
+        pill.append(expandBtn);
+      } else {
+        pill.hidden = true;
+      }
+    }
 
     const bundleBtn = $('bundle-toggle');
     bundleBtn.textContent = bundled ? '合并通道' : '摊开明细';
     bundleBtn.classList.toggle('active', bundled);
     bundleBtn.title = (state.flow || state.peel || state.filter !== 'all')
-      ? '当前追踪或筛选显示逐条明细'
+      ? '当前追踪或筛选模式自动控制连线展开'
       : '合并同向多条连线，点击通道或进入内部可查看完整端口明细';
     $('reset-layout').hidden = !hasCustomLayout(state);
     bundleBtn.disabled = !!(state.flow || state.peel);
@@ -163,18 +250,51 @@ export function createCanvasRenderer(ctx) {
     }
     scene.append(defs);
 
+    const overlayNow = getOverlay();
     for (const z of l.zones) {
       const role = z.role || 'main';
+      const domBadge = z.domainId ? overlayNow?.nodeBadges?.[z.domainId] : null;
+      const domHighlighted = z.domainId && overlayNow?.highlightedNodeIds?.includes(z.domainId);
       scene.append(
-        svg('rect', { x: z.x, y: z.y, width: z.width, height: z.height, rx: 12, class: `zone zone-${role}` }),
-        svg('text', { x: z.x + 14, y: z.y + 22, class: `zone-label zone-label-${role}` }, z.label),
+        svg('rect', {
+          x: z.x,
+          y: z.y,
+          width: z.width,
+          height: z.height,
+          rx: 12,
+          class: `zone zone-${role}` + (domHighlighted ? ' overlay-highlight' : ''),
+          ...(z.domainId ? { 'data-domain-zone': z.domainId } : {}),
+        }),
+        svg('text', { x: z.x + 14, y: z.y + 24, class: `zone-label zone-label-${role}` }, z.label),
       );
+      if (domBadge) {
+        const bw = Math.max(54, String(domBadge).length * 7 + 16);
+        const bx = z.x + z.width - 14 - (z.domainId ? 116 : 0) - bw;
+        scene.append(
+          svg('rect', { x: bx, y: z.y + 8, width: bw, height: 18, rx: 9, class: 'overlay-badge' }),
+          svg('text', { x: bx + bw / 2, y: z.y + 20, 'text-anchor': 'middle', class: 'overlay-badge-text' }, domBadge),
+        );
+      }
+      if (z.domainId) {
+        const enterDom = svg('text', {
+          x: z.x + z.width - 14,
+          y: z.y + 24,
+          'text-anchor': 'end',
+          class: 'zone-enter',
+        }, `查看域详情 (${z.childCount}) →`);
+        enterDom.addEventListener('click', e => { e.stopPropagation(); navigate(z.domainId); });
+        scene.append(enterDom);
+      }
     }
 
     const focus = state.hover || resolvedSelection(state);
-    const f = currentFlow(state);
     const relevant = link => matchesFocus(link, focus);
-    const flowLinks = new Set([...(f?.steps.map(s => s.linkId) || []), f?.outputLinkId]);
+    const flowLinks = new Set([...(f?.steps.map(s => s.linkId) || []), f?.outputLinkId].filter(Boolean));
+    const flowStepIndexByLink = new Map();
+    if (f) {
+      f.steps.forEach((step, idx) => { if (step.linkId) flowStepIndexByLink.set(step.linkId, idx); });
+      if (f.outputLinkId && !flowStepIndexByLink.has(f.outputLinkId)) flowStepIndexByLink.set(f.outputLinkId, f.steps.length);
+    }
     const labelsLayer = svg('g', { class: 'edge-labels-layer' });
 
     for (const link of l.links) {
@@ -184,26 +304,54 @@ export function createCanvasRenderer(ctx) {
         : link.to.node === '$self' ? 'out'
         : (state.model.nodes[link.from.node]?.role === 'store' || state.model.nodes[link.to.node]?.role === 'store') ? 'store'
         : 'internal';
-      const active = (!f || flowLinks.has(link.id)) && relevant(link);
+      const members = link.members || [link];
+      const matchesFlow = !f || members.some(m => flowLinks.has(m.id) || (m.sourceLinkId && flowLinks.has(m.sourceLinkId)));
+      const active = matchesFlow && relevant(link);
+      const epistemicKind = link.epistemic?.kind || 'INFERENCE';
+      let flowStateCls = '';
+      if (f && matchesFlow) {
+        const matchedIdx = members.map(m => flowStepIndexByLink.get(m.id) ?? (m.sourceLinkId ? flowStepIndexByLink.get(m.sourceLinkId) : undefined)).find(idx => idx !== undefined);
+        if (matchedIdx !== undefined) {
+          flowStateCls = matchedIdx === state.step ? ' edge-flow-current'
+            : matchedIdx < state.step ? ' edge-flow-done'
+            : ' edge-flow-upcoming';
+        }
+      }
       const g = svg('g', {
-        class: 'edge' + (semanticEdge !== 'internal' ? ` edge-${semanticEdge}` : '') + (active ? '' : ' fade'),
+        class: 'edge' + (semanticEdge !== 'internal' ? ` edge-${semanticEdge}` : '') +
+          ` edge-ep-${epistemicKind.toLowerCase()}` +
+          (epistemicKind === 'RELAY' && link.epistemic?.grounded ? ' edge-relay-grounded' : '') +
+          flowStateCls +
+          (active ? '' : ' fade'),
       });
       const medium = link.kind === 'debt' ? 'debt' : MEDIA_VARS[link.medium] ? link.medium : 'contract';
       const color = mediaColor(medium);
+      const dash = link.kind === 'debt' ? '7 5'
+        : flowStateCls === ' edge-flow-upcoming' ? '5 5'
+        : epistemicKind === 'INFERENCE' ? '4 4' : '';
+      // Logarithmic weight encoding for FACT/CONFLICT; RELAY is strictly locked to 1.1px hairline.
+      const baseStroke = epistemicKind === 'RELAY'
+        ? 1.1
+        : epistemicKind === 'FACT' && (link.evidenceWeight || 0) > 0
+          ? Number(Math.min(3.2, 1.4 + Math.log2(1 + link.evidenceWeight) * 0.36).toFixed(2))
+          : epistemicKind === 'CONFLICT' ? 2.6 : 1.5;
       g.append(
         svg('path', { d: link.path, class: 'edge-halo' }),
-        svg('circle', { cx: link.fromPin.x, cy: link.fromPin.y, r: 3.5, fill: color, class: 'edge-start' }),
+        svg('circle', { cx: link.fromPin.x, cy: link.fromPin.y, r: epistemicKind === 'RELAY' ? 2.6 : 3.5, fill: color, class: 'edge-start' }),
         svg('path', {
           d: link.path,
           stroke: color,
-          class: 'edge-path' + (f && f.steps[state.step]?.linkId === link.id ? ' pulse' : ''),
-          'stroke-dasharray': link.kind === 'debt' ? '7 5' : '',
+          style: `stroke-width: ${baseStroke}px`,
+          class: 'edge-path' + (flowStateCls === ' edge-flow-current' ? ' pulse' : ''),
+          'stroke-dasharray': dash,
+          ...(link.bidirectional && { 'marker-start': `url(#${instanceId}-arrow-${medium})` }),
           'marker-end': `url(#${instanceId}-arrow-${medium})`,
         }),
         svg('path', { d: link.path, class: 'edge-hit' }),
       );
       g.dataset.medium = medium;
       g.dataset.semantic = semanticEdge;
+      g.dataset.epistemic = epistemicKind;
       g.dataset.from = link.from.node;
       g.dataset.to = link.to.node;
       g.dataset.fromPort = link.from.port || '';
@@ -213,8 +361,8 @@ export function createCanvasRenderer(ctx) {
       const currentStep = f?.steps.find(step => step.linkId === link.id);
       const displayLabel = currentStep?.packet || link.label;
       const clampedLabel = truncateVisual(displayLabel, 24);
-      const epistemicKind = link.epistemic?.kind || 'INFERENCE';
-      const badgeWidth = epistemicKind.length * 7 + 12;
+      const badgeText = epistemicKind === 'RELAY' ? (link.epistemic?.grounded ? 'RELAY✓' : 'RELAY') : epistemicKind;
+      const badgeWidth = badgeText.length * 7 + 12;
       const labelWidth = visualUnits(clampedLabel) * 11 + badgeWidth + 20;
       const label = svg('g', { class: 'edge-label-group' });
       const left = link.labelX - labelWidth / 2;
@@ -222,9 +370,9 @@ export function createCanvasRenderer(ctx) {
       label.append(
         svg('rect', { x: left, y: labelBaseY - 20, width: labelWidth, height: 22, rx: 7, class: 'edge-label-bg' }),
         svg('rect', { x: left + 2, y: labelBaseY - 18, width: badgeWidth, height: 18, rx: 5, class: `epistemic-badge ${epistemicKind.toLowerCase()}` }),
-        svg('text', { x: left + 2 + badgeWidth / 2, y: labelBaseY - 5, 'text-anchor': 'middle', class: 'epistemic-badge-text' }, epistemicKind),
+        svg('text', { x: left + 2 + badgeWidth / 2, y: labelBaseY - 5, 'text-anchor': 'middle', class: 'epistemic-badge-text' }, badgeText),
         svg('text', { x: left + badgeWidth + 8, y: labelBaseY - 5, class: 'edge-label' }, clampedLabel),
-        svg('title', {}, `${epistemicKind} · ${decodeDisplayText(displayLabel)}`),
+        svg('title', {}, `${badgeText} · ${decodeDisplayText(displayLabel)}`),
       );
       label.classList.add('epistemic-' + epistemicKind.toLowerCase());
       const leader = svg('line', { x1: link.labelX, y1: link.labelY, x2: link.labelX, y2: labelBaseY, class: 'label-leader', visibility: 'hidden' });
@@ -330,14 +478,14 @@ export function createCanvasRenderer(ctx) {
 
     for (const b of l.blocks) {
       const n = b.node;
-      const belongs = !f || f.steps.some(s => s.nodeId === n.id);
+      const belongs = !f || f.steps.some(s => s.nodeId === n.id || (l.compound && n.parentId === s.nodeId));
       const match = !focus || focus.type !== 'node' || focus.data.id === n.id ||
         l.links.some(link => relevant(link) && (link.from.node === n.id || link.to.node === n.id));
       const roleKind = roleKindFor(n);
       const g = svg('g', {
         tabindex: 0,
         role: 'button',
-        class: `block block-${roleKind}` + (!belongs || !match ? ' fade' : '') + (state.selected?.type === 'node' && state.selected.id === n.id ? ' selected' : ''),
+        class: `block block-${roleKind}` + (b.compactCard ? ' block-compact' : '') + (!belongs || !match ? ' fade' : '') + (state.selected?.type === 'node' && state.selected.id === n.id ? ' selected' : ''),
       });
       g.dataset.node = n.id;
       g.append(
@@ -345,7 +493,10 @@ export function createCanvasRenderer(ctx) {
         svg('text', { x: b.x + b.width - 15, y: b.y - 8, 'text-anchor': 'end', class: 'endpoint-role target-role' }, '接收'),
       );
       const reachedHop = peelProjection(state).nodes.get(n.id);
-      if (f?.steps[state.step]?.nodeId === n.id || (state.peel && reachedHop === state.peel.depth)) g.classList.add('flow-active-card');
+      const activeFlowStep = f?.steps[state.step];
+      if (activeFlowStep?.nodeId === n.id || (l.compound && activeFlowStep && n.parentId === activeFlowStep.nodeId) || (state.peel && reachedHop === state.peel.depth)) {
+        g.classList.add('flow-active-card');
+      }
       const roleColor = roleColorMap[roleKind] || 'var(--sem-proc)';
       const statusColor = n.status?.state === 'violation' || n.status?.state === 'stale' ? 'var(--sem-err)'
         : n.status?.dirty || n.status?.state === 'changed' ? 'var(--sem-warn)' : 'var(--sem-ok)';
@@ -357,8 +508,12 @@ export function createCanvasRenderer(ctx) {
 
       // Compute independent top-right badge slots so overlay-badge NEVER overlaps footer "进入内部".
       let topRightReserved = 16;
+      const conceptKind = state.concept ? conceptMatchKind(state, n.id) : null;
       const projectionBadge = state.peel && reachedHop ? `H${reachedHop}`
-        : state.concept && conceptMatches(state, n.id) ? (currentConcept(state).enforcedNodeIds.includes(n.id) ? '🛡防线' : '子树') : null;
+        : conceptKind === 'direct' ? '🛡防线'
+        : conceptKind === 'inherited' ? '继承防线'
+        : conceptKind === 'descendant' ? '子树'
+        : conceptKind === 'mentioned' ? '关联' : null;
       const flowSteps = f ? f.steps.map((step, index) => step.nodeId === n.id ? index + 1 : null).filter(Boolean) : [];
       const overlayBadgeText = overlay?.nodeBadges?.[n.id] != null ? String(overlay.nodeBadges[n.id]) : null;
       if (projectionBadge) topRightReserved += 48;
@@ -382,18 +537,26 @@ export function createCanvasRenderer(ctx) {
       const contextual = f && (f.steps[state.step]?.nodeId === n.id ? f.steps[state.step] : f.steps.find(step => step.nodeId === n.id));
       const description = contextual ? `[本链路] ${contextual.packet} → ${contextual.action}` : n.summary || '';
       const summaryStartY = b.y + 64 + (titleLines.length - 1) * 19;
-      const portSummary = l.bundled && !l.layered;
-      const bottomLimitY = Math.min(portSummary ? footerY - 26 : footerY - 8, !l.bundled ? b.y + 106 : Infinity);
+      const portSummary = l.compactCards && (!l.layered || l.compound);
+      const bottomLimitY = Math.min(portSummary ? footerY - 22 : footerY - 8, !l.compactCards ? b.y + 106 : Infinity);
       const room = bottomLimitY - summaryStartY;
-      const summaryLines = wrapVisualLines(description, Math.max(10, (b.width - 32) / 13.4), room >= 30 ? 2 : room >= 14 ? 1 : 0);
+      const summaryLines = wrapVisualLines(description, Math.max(8, (b.width - 32) / (b.compactCard ? 12.2 : 13.4)), b.compactCard ? (room >= 14 ? 1 : 0) : (room >= 30 ? 2 : room >= 14 ? 1 : 0));
       summaryLines.forEach((line, i) => g.append(svg('text', {
         x: b.x + 16,
         y: summaryStartY + i * 15,
         class: contextual ? 'card-summary context-role' : 'card-summary',
       }, line)));
-      if (portSummary) g.append(svg('text', { x: b.x + 16, y: footerY - 11, class: 'port-summary' }, `输入 ${n.inputs.length} · 输出 ${n.outputs.length}`));
+      const chips = l.chipsByNode?.[n.id] ?? [];
+      if (portSummary) {
+        const chipSummary = chips.length
+          ? chips.slice(0, b.compactCard ? 2 : 3).map(c => (c.dir === 'in' ? '←' : '→') + c.label).join(' · ') + (chips.length > (b.compactCard ? 2 : 3) ? ` +${chips.length - (b.compactCard ? 2 : 3)}` : '')
+          : (b.compactCard ? '' : `输入 ${n.inputs.length} · 输出 ${n.outputs.length}`);
+        if (chipSummary) {
+          g.append(svg('text', { x: b.x + 16, y: footerY - 9, class: chips.length ? 'port-summary dep-chips' : 'port-summary' }, truncateVisual(chipSummary, (b.width - 32) / 10.2)));
+        }
+      }
 
-      if (!l.bundled) {
+      if (!l.compactCards) {
         for (const [ports, pins, side] of [[n.inputs, b.inPins, 'in'], [n.outputs, b.outPins, 'out']]) {
           for (const p of ports) {
             const pin = pins[p.id];
@@ -423,7 +586,7 @@ export function createCanvasRenderer(ctx) {
       g.append(svg('line', { x1: b.x + 12, y1: footerY, x2: b.x + b.width - 12, y2: footerY, class: 'footer-divider' }));
       const metrics = n.metrics || {};
       const metric = metrics.dirtyFileCount ? `${metrics.dirtyFileCount} 变更`
-        : metrics.fileCount ? `${metrics.fileCount} 文件${metrics.routeCount ? ` · ${metrics.routeCount} 路由` : ''}`
+        : metrics.fileCount ? `${metrics.fileCount} 文件${metrics.routeCount ? ` · ${metrics.routeCount} 路由` : ''}${metrics.dbTableCount ? ` · ${metrics.dbTableCount} 表` : ''}`
         : metrics.dbTableCount ? `${metrics.dbTableCount} 表` : '暂无指标';
       g.append(svg('text', {
         x: b.x + 16,
@@ -464,7 +627,8 @@ export function createCanvasRenderer(ctx) {
       }
 
       if (n.children.length) {
-        const enter = svg('text', { x: b.x + b.width - 15, y: footerY + 20, 'text-anchor': 'end', class: 'enter' }, `进入内部 (${n.children.length}) →`);
+        const enterText = b.compactCard ? `进入 (${n.children.length}) →` : `进入内部 (${n.children.length}) →`;
+        const enter = svg('text', { x: b.x + b.width - 14, y: footerY + 20, 'text-anchor': 'end', class: 'enter' }, enterText);
         enter.addEventListener('click', e => { e.stopPropagation(); navigate(n.id); });
         g.append(enter);
       }

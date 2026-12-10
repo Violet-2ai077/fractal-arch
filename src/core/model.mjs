@@ -16,3 +16,10 @@ export { attachCognition } from './cognition.mjs';
 export { indexConcepts } from './concepts.mjs';
 export { buildEvidenceAllowlist, readEvidenceSnippet } from './evidence.mjs';
 export { tracePortPath } from './layout.mjs';
+export { renderMarkdownReport } from './report.mjs';
+export { renderStandaloneHtml, safeInlineJson } from './export-html.mjs';
+export {
+  computeArchitectureImpact,
+  buildImpactOverlay,
+  renderImpactMarkdown,
+} from './impact.mjs';

@@ -4,6 +4,8 @@ import { pathToFileURL } from 'node:url';
 import { extractJs } from './extractors/ts-js.mjs';
 import { extractPython } from './extractors/python.mjs';
 import { extractSql } from './extractors/sql.mjs';
+import { extractRust, resolveRustImport } from './extractors/rust.mjs';
+import { extractGo, resolveGoImport } from './extractors/go.mjs';
 
 const BUILTIN_PLUGINS = [
   {
@@ -11,8 +13,8 @@ const BUILTIN_PLUGINS = [
     builtin: true,
     mode: 'augment',
     extensions: ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.mts', '.cts', '.tsx', '.vue'],
-    extractFile(file, source) {
-      return extractJs(file, source);
+    extractFile(file, source, ctx) {
+      return extractJs(file, source, ctx);
     },
   },
   {
@@ -31,6 +33,30 @@ const BUILTIN_PLUGINS = [
     extensions: ['.sql'],
     extractFile(file, source) {
       return { db: extractSql(source) };
+    },
+  },
+  {
+    name: 'builtin:rust',
+    builtin: true,
+    mode: 'augment',
+    extensions: ['.rs'],
+    extractFile(file, source) {
+      return extractRust(file, source);
+    },
+    resolveImport(fromFile, entry, ctx) {
+      return resolveRustImport(fromFile, entry, ctx);
+    },
+  },
+  {
+    name: 'builtin:go',
+    builtin: true,
+    mode: 'augment',
+    extensions: ['.go'],
+    extractFile(file, source) {
+      return extractGo(file, source);
+    },
+    resolveImport(fromFile, entry, ctx) {
+      return resolveGoImport(fromFile, entry, ctx);
     },
   },
 ];

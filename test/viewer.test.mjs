@@ -283,3 +283,72 @@ test('active SSE parse-error banner persists across interactive renders and clea
 
   viewer.destroy();
 });
+
+test('Phase 4 workbench: DSM hides diagram controls, popovers stay mutually exclusive, edge evidence opens accordion preview, and truth shows explicit 0-gap state', async t => {
+  setupDom(t);
+  const { mountFractalViewer } = await import('../src/viewer/embed.js');
+  const model = sampleModel();
+  // Attach a concrete file-evidence sample onto system link l2 so link evidence is clickable.
+  model.nodes.system.links.find(l => l.id === 'l2').epistemic = {
+    kind: 'FACT',
+    confidence: 'high',
+    reason: '静态扫描实证',
+    evidenceEdges: [{ id: 'api->db', kind: 'code', count: 2, samples: [{ from: 'src/api/handler.ts', to: 'src/db/repo.ts', line: 12 }] }],
+  };
+
+  const evidenceRequests = [];
+  const host = document.createElement('div');
+  document.body.append(host);
+  const viewer = mountFractalViewer(host, {
+    model,
+    defaultDrawerOpen: true,
+    async onReadEvidence(req) {
+      evidenceRequests.push(req);
+      return [
+        { operation: '源码', snippet: { kind: 'file', file: req.file, startLine: 10, highlightLine: req.line, content: 'line10\nline11\nline12' } },
+        { operation: '源码', snippet: { kind: 'file', file: req.file, startLine: 20, highlightLine: 21, content: 'line20\nline21' } },
+      ];
+    },
+  });
+
+  // 1. DSM hides diagram-only controls
+  host.querySelector('[data-role="view-matrix"]').click();
+  assert.equal(host.querySelector('[data-role="bundle-toggle"]').hidden, true);
+  assert.equal(host.querySelector('[data-role="fit"]').hidden, true);
+  assert.equal(host.querySelector('[data-role="legend"]').hidden, true);
+  host.querySelector('[data-role="view-diagram"]').click();
+  assert.equal(host.querySelector('[data-role="bundle-toggle"]').hidden, false);
+
+  // 2. Popover exclusivity: open legend, then focus search -> legend auto-closes
+  host.querySelector('[data-role="legend"]').click();
+  assert.equal(host.querySelector('[data-role="legend-panel"]').hidden, false);
+  host.querySelector('[data-role="search"]').dispatchEvent(new window.Event('focus'));
+  assert.equal(host.querySelector('[data-role="legend-panel"]').hidden, true);
+
+  // 3. Truth tab shows explicit 0 undeclared couplings
+  host.querySelector('[data-role="truth-tab"]').click();
+  assert.match(host.querySelector('[data-role="inspector"]').textContent, /0 项未声明耦合/);
+
+  // 4. Select node -> hover edge highlights sub-hovered edge without dropping node selection
+  viewer.selectNode('domain:core');
+  const edgeEl = host.querySelector('.edge[data-link="l2"]');
+  assert.ok(edgeEl);
+  edgeEl.dispatchEvent(new window.Event('mouseenter'));
+  assert.ok(edgeEl.classList.contains('edge-hovered'));
+  assert.ok(host.querySelector('.block[data-node="domain:core"]').classList.contains('selected'));
+
+  // 5. Click edge l2 -> click evidence button -> opens accordion preview in dedicated evidence-panel (first open, second collapsed)
+  edgeEl.dispatchEvent(new window.Event('click', { bubbles: true }));
+  const evBtn = host.querySelector('[data-role="inspector"] button.item');
+  assert.ok(evBtn && evBtn.textContent.includes('src/api/handler.ts:12'));
+  evBtn.click();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(evidenceRequests.length, 1);
+  assert.deepEqual(evidenceRequests[0], { kind: 'file', file: 'src/api/handler.ts', line: 12 });
+  const accordions = host.querySelectorAll('[data-role="evidence-panel"] details.evidence-accordion');
+  assert.equal(accordions.length, 2);
+  assert.equal(accordions[0].open, true);
+  assert.equal(accordions[1].open, false);
+
+  viewer.destroy();
+});

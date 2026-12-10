@@ -11,7 +11,7 @@ export function attachCognition(model) {
   }
   for (const node of nodes) {
     const observed = couplings.get(node.id);
-    const counts = { FACT: 0, INFERENCE: 0, DEBT: 0, CONFLICT: 0 };
+    const counts = { FACT: 0, INFERENCE: 0, DEBT: 0, CONFLICT: 0, RELAY: 0 };
     for (const link of byKey(node.links, link => link.id)) {
       const kind = link.epistemic?.kind ?? 'INFERENCE';
       counts[kind] = (counts[kind] ?? 0) + 1;
@@ -24,6 +24,7 @@ export function attachCognition(model) {
       counts.INFERENCE += child.cognition.inferenceLinkCount;
       counts.CONFLICT += child.cognition.conflictLinkCount;
       counts.DEBT += child.cognition.debtLinkCount;
+      counts.RELAY += child.cognition.relayLinkCount ?? 0;
     }
     const { status } = node;
     const uncovered = new Set(status.uncoveredAddedFiles).size;
@@ -40,6 +41,7 @@ export function attachCognition(model) {
       inferenceLinkCount: counts.INFERENCE,
       conflictLinkCount: counts.CONFLICT,
       debtLinkCount: counts.DEBT,
+      relayLinkCount: counts.RELAY,
     };
   }
 }

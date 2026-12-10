@@ -47,17 +47,20 @@ function declaredEdges(model) {
 }
 
 function computeEpistemicSummary(nodes) {
-  const counts = { FACT: 0, INFERENCE: 0, DEBT: 0, CONFLICT: 0 };
+  const counts = { FACT: 0, INFERENCE: 0, DEBT: 0, CONFLICT: 0, RELAY: 0 };
+  let groundedRelay = 0;
   for (const node of Object.values(nodes)) {
     for (const link of byKey(node.links ?? [], item => item.id)) {
       const kind = link.epistemic?.kind;
       if (kind && Object.hasOwn(counts, kind)) counts[kind]++;
+      if (kind === 'RELAY' && link.epistemic?.grounded) groundedRelay++;
     }
   }
-  const total = counts.FACT + counts.INFERENCE + counts.DEBT + counts.CONFLICT;
+  const peerTotal = counts.FACT + counts.INFERENCE + counts.DEBT + counts.CONFLICT;
   return {
     ...counts,
-    factRatio: total ? Number((counts.FACT / total).toFixed(4)) : 0,
+    groundedRelay,
+    factRatio: peerTotal ? Number((counts.FACT / peerTotal).toFixed(4)) : 0,
   };
 }
 
@@ -157,6 +160,18 @@ export function validateFractalModel(model, {
       }
       for (const port of outputs) {
         if (!usedBoundary.out.has(port.id)) report(errors, 'port_conservation_output', id, { portId: port.id });
+      }
+      // Advisory heuristic: warn when a non-leaf container fans out >10 boundary ports on one side to repeated children.
+      for (const [side, ports] of [['in', inputs], ['out', outputs]]) {
+        if (ports.length <= 10) continue;
+        const targets = new Set(
+          links
+            .filter(l => (side === 'in' ? l.from.node === '$self' : l.to.node === '$self'))
+            .map(l => (side === 'in' ? l.to.node : l.from.node)),
+        );
+        if (targets.size > 0 && ports.length > targets.size * 2) {
+          report(warnings, 'port_fan_in_bloat', id, { side, portCount: ports.length, targetChildCount: targets.size });
+        }
       }
     }
 

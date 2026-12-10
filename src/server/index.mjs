@@ -2,9 +2,16 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Worker, workerData, parentPort } from 'node:worker_threads';
-import { scanProject } from '../scanner/index.mjs';
+import { collectChangedFiles, scanProject, validateGitRef } from '../scanner/index.mjs';
 import { fileURLToPath } from 'node:url';
-import { buildEvidenceAllowlist, loadFractalModel, readEvidenceSnippet, withDatabase } from '../core/model.mjs';
+import {
+  buildEvidenceAllowlist,
+  buildImpactOverlay,
+  computeArchitectureImpact,
+  loadFractalModel,
+  readEvidenceSnippet,
+  withDatabase,
+} from '../core/model.mjs';
 
 const sourceDir = fileURLToPath(new URL('../', import.meta.url));
 const snapshotArtifacts = ['fractal.json', 'arch.config.json', 'facts.json'];
@@ -91,6 +98,7 @@ function snapshotCache(archDir, rootDir, preview) {
       }
       cached = {
         key,
+        model,
         allowlist,
         dbByTarget,
         dbIndex: graph.dbIndex ?? { tables: {}, functions: {} },
@@ -184,7 +192,12 @@ export function createFractalServer({
   allowedHosts = [],
   maxSseClients = 64,
   allowPlugins = false,
+  diffBase = null,
+  diffHead = null,
+  diffCommittedOnly = false,
 } = {}) {
+  if (diffBase) validateGitRef(diffBase, 'diff base');
+  if (diffHead) validateGitRef(diffHead, 'diff head');
   archDir = path.resolve(projectRoot ?? '.', archDir ?? '.arch');
   const rootDir = path.resolve(projectRoot ?? path.dirname(archDir));
   const configured = (typeof allowedHosts === 'string' ? allowedHosts.split(',') : allowedHosts)
@@ -290,6 +303,15 @@ export function createFractalServer({
         const { body } = snapshot();
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         return res.end(body);
+      }
+      if (route === '/api/overlay') {
+        if (!diffBase) return json(res, null);
+        const snap = snapshot();
+        let config = {};
+        try { config = JSON.parse(fs.readFileSync(path.join(archDir, 'arch.config.json'), 'utf8')); } catch {}
+        const changedFiles = collectChangedFiles(rootDir, config, { base: diffBase, head: diffHead, committedOnly: diffCommittedOnly });
+        const impact = computeArchitectureImpact(snap.model, config, { changedFiles, base: diffBase, head: diffHead });
+        return json(res, buildImpactOverlay(impact, snap.model));
       }
       if (route === '/api/evidence') {
         const file = url.searchParams.get('file');

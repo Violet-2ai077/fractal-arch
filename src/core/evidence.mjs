@@ -32,10 +32,24 @@ export function buildEvidenceAllowlist(model, graph = {}, repoRoot = model.proje
   for (const node of Object.values(model.nodes)) {
     for (const link of node.links) {
       for (const evidence of link.epistemic?.evidenceEdges ?? []) {
-        if (evidence.kind !== 'code') continue;
-        for (const sample of observedEdges.get(evidence.id)?.samples ?? []) {
-          add(sample.from);
-          add(sample.to);
+        for (const sample of evidence.samples ?? []) {
+          if (sample.from) add(sample.from);
+          if (sample.to) add(sample.to);
+          if (sample.file) add(sample.file);
+        }
+        if (evidence.kind === 'code') {
+          for (const sample of observedEdges.get(evidence.id)?.samples ?? []) {
+            add(sample.from);
+            add(sample.to);
+          }
+        } else if (evidence.kind === 'file' && typeof evidence.id === 'string') {
+          const arrow = evidence.id.indexOf('->');
+          if (arrow !== -1) {
+            add(evidence.id.slice(0, arrow));
+            add(evidence.id.slice(arrow + 2));
+          } else {
+            add(evidence.id);
+          }
         }
       }
     }

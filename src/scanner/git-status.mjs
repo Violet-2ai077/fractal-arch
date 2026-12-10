@@ -89,3 +89,57 @@ export function gitStatus(root, modules, ignored = () => false) {
   }
   return { dirtyFiles: [...dirty].sort(), added, renames };
 }
+
+const UNSAFE_REF_RE = /(?:^-\S*|[\0\r\n\s~^:?*[\]\\])/;
+
+export function validateGitRef(ref, label = 'ref') {
+  if (typeof ref !== 'string' || !ref.trim()) throw new Error(`Invalid git ${label}: must be a non-empty string`);
+  const trimmed = ref.trim();
+  if (trimmed.startsWith('-') || UNSAFE_REF_RE.test(trimmed)) {
+    throw new Error(`Unsafe git ${label}: ${JSON.stringify(ref)}`);
+  }
+  return trimmed;
+}
+
+function discoverRepositories(root, config) {
+  const repos = new Set();
+  for (const dir of ['.', ...(config?.modules ?? []).flatMap(m => m.paths ?? [])]) {
+    let current = path.resolve(root, dir);
+    while (true) {
+      if (fs.existsSync(path.join(current, '.git'))) {
+        repos.add(current);
+        break;
+      }
+      if (current === root || current === path.dirname(current)) break;
+      current = path.dirname(current);
+    }
+  }
+  return [...repos];
+}
+
+export function collectChangedFiles(projectRoot, config, { base, head = null, committedOnly = false } = {}) {
+  const root = fs.realpathSync(projectRoot);
+  const safeBase = validateGitRef(base, 'base');
+  const safeHead = head ? validateGitRef(head, 'head') : null;
+  const repos = discoverRepositories(root, config);
+  const changed = new Set();
+
+  for (const repoDir of repos) {
+    const range = safeHead ? `${safeBase}...${safeHead}` : `${safeBase}...HEAD`;
+    const diffRes = runGit(repoDir, ['diff', '--name-only', '-z', '--end-of-options', range]);
+    if (diffRes.ok) {
+      for (const entry of diffRes.stdout.split('\0')) {
+        if (!entry) continue;
+        const rel = path.relative(root, path.join(repoDir, entry)).split(path.sep).join('/');
+        if (rel && !rel.startsWith('..')) changed.add(rel);
+      }
+    }
+  }
+
+  if (!safeHead && !committedOnly) {
+    const status = gitStatus(root, config?.modules ?? []);
+    for (const f of status.dirtyFiles) changed.add(String(f).replace(/\\/g, '/'));
+  }
+
+  return [...changed].sort();
+}

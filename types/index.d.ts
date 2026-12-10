@@ -1,5 +1,5 @@
 export type NodeRole = 'system' | 'domain' | 'process' | 'store' | 'foundation' | 'station' | 'component';
-export type EpistemicKind = 'FACT' | 'INFERENCE' | 'DEBT' | 'CONFLICT';
+export type EpistemicKind = 'FACT' | 'INFERENCE' | 'RELAY' | 'DEBT' | 'CONFLICT';
 export type LinkKind = 'primary' | 'secondary' | 'debt';
 
 export interface FractalPort {
@@ -19,9 +19,15 @@ export interface FractalEndpoint {
 
 export interface EpistemicInfo {
   kind: EpistemicKind;
+  grounded?: boolean;
   confidence: 'high' | 'medium' | 'low';
   reason: string;
-  evidenceEdges: Array<{ id: string; kind: 'code' | 'db' | 'file'; count: number }>;
+  evidenceEdges: Array<{
+    id: string;
+    kind: 'code' | 'db' | 'file';
+    count: number;
+    samples?: Array<{ from?: string; to?: string; file?: string; line?: number; operation?: string }>;
+  }>;
 }
 
 export interface FractalLink {
@@ -93,6 +99,7 @@ export interface FractalNode {
     inferenceLinkCount: number;
     conflictLinkCount: number;
     debtLinkCount: number;
+    relayLinkCount: number;
   };
 }
 
@@ -109,6 +116,8 @@ export interface FractalConcept {
 export interface EpistemicSummary {
   FACT: number;
   INFERENCE: number;
+  RELAY: number;
+  groundedRelay: number;
   DEBT: number;
   CONFLICT: number;
   factRatio: number;
@@ -214,6 +223,14 @@ export function validateFractalModel(model: FractalModel, options?: Record<strin
 export function buildEvidenceAllowlist(model: FractalModel, graph?: Record<string, unknown>, repoRoot?: string): { files: Set<string>; dirs: Set<string> };
 export function readEvidenceSnippet(repoRoot: string, relativeFile: string, line?: number, radius?: number, allowlist?: { files: Set<string>; dirs: Set<string> }, cache?: Map<string, string[]>): Record<string, unknown>;
 export function tracePortPath(modelOrNode: FractalModel | FractalNode, containerOrPort: string, portOrDirection?: string, directionOrHops?: string | number, maxHops?: number): Record<string, unknown>;
+export function renderMarkdownReport(model: FractalModel, options?: { lang?: 'zh' | 'en' }): string;
+export function renderStandaloneHtml(portableModel: FractalModel, options?: { title?: string; theme?: 'light' | 'dark' | 'auto'; overlay?: FractalViewerOverlay | null }): string;
+export function safeInlineJson(value: unknown): string;
+export function validateGitRef(ref: string, label?: string): string;
+export function collectChangedFiles(projectRoot: string, config: Record<string, unknown>, options: { base: string; head?: string | null; committedOnly?: boolean }): string[];
+export function computeArchitectureImpact(model: FractalModel, config: Record<string, unknown>, options?: { changedFiles?: string[]; base?: string | null; head?: string | null; maxHops?: number }): Record<string, unknown>;
+export function buildImpactOverlay(impact: Record<string, unknown> | null, model?: FractalModel): FractalViewerOverlay | null;
+export function renderImpactMarkdown(impact: Record<string, unknown>, model?: FractalModel): string;
 export function layoutLevel(model: FractalModel, nodeId: string, options?: Record<string, unknown>): Record<string, unknown>;
 export function censusProject(projectRoot?: string, options?: { archDir?: string; depth?: number; maxEntriesPerDir?: number; maxTotalWalk?: number }): Record<string, unknown>;
 export function scanProject(projectRoot?: string, options?: { archDir?: string; init?: boolean; write?: boolean; allowPlugins?: boolean; preview?: boolean }): Promise<Record<string, unknown>>;

@@ -2,8 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { censusProject, scanProject } from '../src/scanner/index.mjs';
-import { hasStrictFailures, loadFractalModel } from '../src/core/model.mjs';
+import { censusProject, collectChangedFiles, scanProject } from '../src/scanner/index.mjs';
+import {
+  buildImpactOverlay,
+  computeArchitectureImpact,
+  hasStrictFailures,
+  loadFractalModel,
+  renderImpactMarkdown,
+  renderMarkdownReport,
+  renderStandaloneHtml,
+} from '../src/core/model.mjs';
 import { createFractalServer, publicFractalModel } from '../src/server/index.mjs';
 import { buildAgentContext } from '../src/agent/context.mjs';
 import { patchFractalSpec } from '../src/agent/patch.mjs';
@@ -16,8 +24,10 @@ const usage = `fractal-arch — Agent-Native fractal architecture compiler, veri
   fractal-arch context [projectDir] [--arch-dir <dir>] [--focus <nodeId>] [--budget <n>] [--json]
   fractal-arch patch [projectDir] [--arch-dir <dir>] [--node <id> [--replace] --in <file|->] [--remove-node <id>] [--concept <id> --in <file|->] [--scaffolded <true|false>] [--batch <file|->]
   fractal-arch validate [projectDir] [--arch-dir <dir>] [--json] [--strict]
-  fractal-arch serve [projectDir] [--arch-dir <dir>] [--host <ip>] [--port <n>] [--preview] [--allowed-hosts <csv>] [--allow-plugins]
-  fractal-arch export [projectDir] [--arch-dir <dir>] [--out <file>]
+  fractal-arch report [projectDir] [--arch-dir <dir>] [--lang zh|en] [--out <file>]
+  fractal-arch impact [projectDir] [--arch-dir <dir>] --base <ref> [--head <ref>] [--committed-only] [--hops <n>] [--json] [--markdown]
+  fractal-arch serve [projectDir] [--arch-dir <dir>] [--host <ip>] [--port <n|auto>] [--diff <base>] [--preview] [--allowed-hosts <csv>] [--allow-plugins]
+  fractal-arch export [projectDir] [--arch-dir <dir>] [--html] [--out <file>]
   fractal-arch skill [--print] [--install <path>]
   fractal-arch --help
 
@@ -66,8 +76,10 @@ async function main([command, ...args]) {
       json: boolean,
     },
     validate: { json: boolean, strict: boolean },
-    export: { out: string },
-    serve: { host: string, port: string, preview: boolean, 'allowed-hosts': string, 'allow-plugins': boolean },
+    report: { lang: string, out: string },
+    impact: { base: string, head: string, 'committed-only': boolean, hops: string, json: boolean, markdown: boolean },
+    export: { out: string, html: boolean },
+    serve: { host: string, port: string, diff: string, preview: boolean, 'allowed-hosts': string, 'allow-plugins': boolean },
   };
   if (!Object.hasOwn(commands, command)) throw new Error('Unknown command ' + command);
   const { values, positionals } = parseArgs({
@@ -175,8 +187,9 @@ async function main([command, ...args]) {
 
   if (command === 'serve') {
     const host = values.host ?? '127.0.0.1';
-    const port = Number(values.port ?? 4312);
-    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Expected a port between 0 and 65535');
+    const rawPort = values.port ?? '4312';
+    const port = rawPort === 'auto' ? 0 : Number(rawPort);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Expected a port between 0 and 65535, or "auto"');
     const preview = values.preview;
     const allowPlugins = preview ? false : Boolean(values['allow-plugins']);
     if (!fs.existsSync(path.join(archDir, 'facts.json'))) {
@@ -190,8 +203,18 @@ async function main([command, ...args]) {
       preview,
       allowedHosts: values['allowed-hosts'],
       allowPlugins,
+      diffBase: values.diff ?? null,
     });
-    server.on('error', err => { console.error(err.message); process.exitCode = 1; });
+    server.on('error', err => {
+      if (err.code === 'EACCES') {
+        console.error(`Port ${port} refused (EACCES — often inside a Windows Hyper-V/WinNAT excluded port range). Try --port auto or another port.`);
+      } else if (err.code === 'EADDRINUSE') {
+        console.error(`Port ${port} is already in use (EADDRINUSE). Try --port auto or choose a different port.`);
+      } else {
+        console.error(err.message);
+      }
+      process.exitCode = 1;
+    });
     return server.fractalListen().once('listening', () => {
       console.log('http://' + (host.includes(':') ? '[' + host + ']' : host) + ':' + server.address().port);
     });
@@ -206,15 +229,53 @@ async function main([command, ...args]) {
     if (values.json) console.log(JSON.stringify(model.validation, null, 2));
     else {
       const { errors, warnings, epistemicSummary } = model.validation;
-      console.log(`${errors.length} errors, ${warnings.length} warnings (FACT ${epistemicSummary.FACT}, ratio ${epistemicSummary.factRatio})`);
+      console.log(`${errors.length} errors, ${warnings.length} warnings (FACT ${epistemicSummary.FACT}, INFERENCE ${epistemicSummary.INFERENCE}, RELAY ${epistemicSummary.RELAY}, ratio ${epistemicSummary.factRatio})`);
       for (const error of errors) console.log(error.code, error.nodeId ?? error.moduleId);
     }
     if (!model.validation.ok || (values.strict && hasStrictFailures(model.validation))) process.exitCode = 1;
     return;
   }
 
-  const body = JSON.stringify(publicFractalModel(model), null, 2) + '\n';
-  if (values.out) fs.writeFileSync(values.out, body);
+  if (command === 'report') {
+    const lang = values.lang === 'en' ? 'en' : 'zh';
+    const md = renderMarkdownReport(model, { lang });
+    if (values.out) fs.writeFileSync(values.out, md, 'utf8');
+    else process.stdout.write(md);
+    return;
+  }
+
+  if (command === 'impact') {
+    if (!values.base) throw new Error('Expected --base <git-ref> for impact analysis');
+    const maxHops = values.hops !== undefined ? Number(values.hops) : 2;
+    if (!Number.isInteger(maxHops) || maxHops < 0 || maxHops > 8) throw new Error('Expected --hops between 0 and 8');
+    let config = {};
+    try { config = JSON.parse(fs.readFileSync(path.join(archDir, 'arch.config.json'), 'utf8')); } catch {}
+    const changedFiles = collectChangedFiles(projectRoot, config, {
+      base: values.base,
+      head: values.head ?? null,
+      committedOnly: Boolean(values['committed-only']),
+    });
+    const impact = computeArchitectureImpact(model, config, {
+      changedFiles,
+      base: values.base,
+      head: values.head ?? null,
+      maxHops,
+    });
+    if (values.json) {
+      console.log(JSON.stringify({ ...impact, overlay: buildImpactOverlay(impact, model) }, null, 2));
+    } else if (values.markdown) {
+      process.stdout.write(renderImpactMarkdown(impact, model));
+    } else {
+      console.log(`impact (${values.base}..${values.head ?? 'WORKTREE'}): ${impact.changedFiles.length} file(s), ${impact.directNodeIds.length} direct, ${impact.impactedNodeIds.length} impacted, ${impact.affectedFlows.length} flow(s), ${impact.affectedConcepts.length} concept(s)`);
+    }
+    return;
+  }
+
+  const portable = publicFractalModel(model, Boolean(values.html));
+  const body = values.html
+    ? renderStandaloneHtml(portable)
+    : JSON.stringify(portable, null, 2) + '\n';
+  if (values.out) fs.writeFileSync(values.out, body, 'utf8');
   else process.stdout.write(body);
 }
 

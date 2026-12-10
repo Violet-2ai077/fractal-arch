@@ -15,8 +15,29 @@ export function lineLocator(text) {
 
 const identifier = '(?:"[^"\n]+"|`[^`\n]+`|\\[[^\\]\n]+\\]|[a-z_][\\w$]*)';
 const qualified = identifier + '(?:\\s*\\.\\s*' + identifier + '){0,2}';
-const operations = new RegExp('\\b(CREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:TEMP(?:ORARY)?\\s+)?(?:TABLE|FUNCTION)|ALTER\\s+TABLE|INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO|UPDATE|DELETE\\s+FROM|FROM|JOIN)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+|IF\\s+EXISTS\\s+|ONLY\\s+)?(' + qualified + ')', 'gi');
+const operations = new RegExp(
+  '\\b(CREATE\\s+(?:OR\\s+REPLACE\\s+)?(?:TEMP(?:ORARY)?\\s+)?(?:TABLE|FUNCTION)|ALTER\\s+TABLE|INSERT\\s+(?:OR\\s+\\w+\\s+)?INTO|DELETE\\s+FROM|FROM|JOIN)\\s+(?:IF\\s+NOT\\s+EXISTS\\s+|IF\\s+EXISTS\\s+|ONLY\\s+)?(' + qualified + ')' +
+  '|\\b(UPDATE)\\s+(?:OR\\s+\\w+\\s+)?(' + qualified + ')(?=\\s+(?:(?:AS\\s+)?[a-z_][\\w$]*\\s+)?SET\\b)',
+  'gi',
+);
 const blank = match => match.replace(/[^\n]/g, ' ');
+
+const SQL_NON_OBJECTS = new Set([
+  'sqlite_master', 'sqlite_schema', 'sqlite_temp_master', 'sqlite_temp_schema', 'sqlite_sequence',
+  'information_schema', 'pg_catalog', 'dual', 'excluded', 'new', 'old',
+  'set', 'values', 'where', 'select', 'from', 'join', 'into', 'table', 'index', 'view', 'trigger',
+  'null', 'true', 'false', 'default', 'primary', 'key', 'exists', 'not', 'case', 'when', 'then',
+  'else', 'end', 'and', 'or', 'as', 'on', 'by', 'in', 'is', 'the', 'a', 'an', 'this', 'that',
+  'json_each', 'json_tree', 'unnest', 'generate_series',
+]);
+
+function isIgnoredSqlObject(object) {
+  const parts = object.split('.');
+  const leaf = parts.at(-1);
+  if (SQL_NON_OBJECTS.has(object) || SQL_NON_OBJECTS.has(leaf)) return true;
+  if (parts.length > 1 && (parts[0] === 'information_schema' || parts[0] === 'pg_catalog' || parts[0] === 'sys')) return true;
+  return false;
+}
 
 export function extractSql(text, startLine = 1) {
   const sql = text.replace(/--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|[^'])*'/g, blank);
@@ -24,8 +45,11 @@ export function extractSql(text, startLine = 1) {
   const facts = [];
   const localNames = new Set([...sql.matchAll(/(?:\bWITH(?:\s+RECURSIVE)?|,)\s*([\w]+)\s+AS\s*\(/gi)].map(m => m[1].toLowerCase()));
   for (const match of sql.matchAll(operations)) {
-    const operation = match[1].toUpperCase().replace(/\s+/g, ' ');
-    const object = match[2].replace(/["`[\]\s]/g, '').toLowerCase();
+    const rawOp = match[1] ?? match[3];
+    const rawObj = match[2] ?? match[4];
+    const operation = rawOp.toUpperCase().replace(/\s+/g, ' ');
+    const object = rawObj.replace(/["`[\]\s]/g, '').toLowerCase();
+    if (!object || isIgnoredSqlObject(object)) continue;
     const definition = operation.startsWith('CREATE');
     const read = ['FROM', 'JOIN'].includes(operation);
     if (read && localNames.has(object)) continue;
@@ -36,19 +60,24 @@ export function extractSql(text, startLine = 1) {
   }
   const calls = new RegExp('\\b(SELECT|CALL)\\s+(' + qualified + ')\\s*\\(', 'gi');
   for (const match of sql.matchAll(calls)) {
-    facts.push({ object: match[2].replace(/["`[\]\s]/g, '').toLowerCase(), kind: 'function', op: 'fn',
+    const object = match[2].replace(/["`[\]\s]/g, '').toLowerCase();
+    if (!object || isIgnoredSqlObject(object)) continue;
+    facts.push({ object, kind: 'function', op: 'fn',
       knownOnly: match[1].toUpperCase() === 'SELECT', operation: match[1].toUpperCase(), line: startLine + lineAt(match.index) - 1 });
   }
   return facts;
 }
 
 export function databaseSummary(records) {
-  const objects = new Map(), edges = new Map(), summaries = new Map();
+  const objects = new Map(), edges = new Map(), summaries = new Map(), fileSummaries = new Map();
   const counts = () => ({ read: 0, write: 0, fn: 0 });
+  const fileCounts = () => ({ read: 0, write: 0, fn: 0, defines: 0 });
   const objectKey = fact => fact.kind + ':' + fact.object;
   for (const { file, moduleId, facts } of records) {
     for (const fact of facts) {
       if (fact.op !== 'define') continue;
+      if (!fileSummaries.has(file)) fileSummaries.set(file, fileCounts());
+      fileSummaries.get(file).defines++;
       const previous = objects.get(objectKey(fact));
       if (previous && (previous.definedIn.endsWith('.sql') || !file.endsWith('.sql'))) continue;
       objects.set(objectKey(fact), { name: fact.object, kind: fact.kind, bay: moduleId,
@@ -86,11 +115,13 @@ export function databaseSummary(records) {
     }
     if (!summaries.has(moduleId)) summaries.set(moduleId, counts());
     summaries.get(moduleId)[fact.op]++;
+    if (!fileSummaries.has(file)) fileSummaries.set(file, fileCounts());
+    fileSummaries.get(file)[fact.op]++;
   }
   const dbEdges = [...edges.values()];
   const values = [...objects.values()].sort((a, b) => a.name.localeCompare(b.name));
   const index = kind => Object.fromEntries(values.filter(o => o.kind === kind).map(o => [o.name, o]));
   return { dbEdges, dbIndex: { tables: index('table'), functions: index('function') },
     database: { objects: values, objectLinks: dbEdges.filter(edge => edge.level === 'object'),
-      moduleSummaries: Object.fromEntries(summaries) } };
+      moduleSummaries: Object.fromEntries(summaries), fileSummaries: Object.fromEntries(fileSummaries) } };
 }

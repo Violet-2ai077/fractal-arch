@@ -26,7 +26,9 @@ export function roleKindFor(node) {
   if (node.role === 'store') return 'store';
   if (node.role === 'foundation') return 'foundation';
   if (node.role === 'domain') return 'domain';
-  if (node.role === 'station' || node.role === 'component') return node.stage || 'process';
+  if (node.role === 'station' || node.role === 'component') {
+    return node.stage || ((node.metrics?.dbTableCount ?? 0) > 0 ? 'store' : 'process');
+  }
   return 'process';
 }
 
@@ -61,12 +63,15 @@ export function createViewerState() {
     step: 0,
     selected: null,
     hover: null,
+    hoveredLinkId: null,
     tab: 'inspect',
     filter: 'all',
     view: null,
     layout: null,
     playing: null,
     bundled: {},
+    wiringMode: {},
+    compoundOverview: null,
     nodeOffsets: {},
     edgeOffsets: {},
     labelOffsets: {},
@@ -88,12 +93,30 @@ export function currentConcept(state) {
   return state.model?.concepts?.find(c => c.id === state.concept) ?? null;
 }
 
-export function conceptMatches(state, id) {
+export function conceptMatchKind(state, id) {
   const c = currentConcept(state);
-  if (!c) return false;
+  if (!c || !state.model?.nodes) return null;
   const target = state.model.nodes[id];
-  if (!target) return false;
-  return c.enforcedNodeIds.includes(id) || (target.children ?? []).some(childId => conceptMatches(state, childId));
+  if (!target) return null;
+  if (c.enforcedNodeIds.includes(id)) return 'direct';
+  const hasEnforcedDescendant = node => (node.children ?? []).some(childId => {
+    const child = state.model.nodes[childId];
+    return child && (c.enforcedNodeIds.includes(childId) || hasEnforcedDescendant(child));
+  });
+  if (hasEnforcedDescendant(target)) return 'descendant';
+  // Propagate ancestor enforcement downwards when zoomed inside an enforced module/domain.
+  for (let cur = state.model.nodes[target.parentId]; cur && cur.id !== state.model.rootId; cur = state.model.nodes[cur.parentId]) {
+    if (c.enforcedNodeIds.includes(cur.id)) return 'inherited';
+  }
+  if ((c.mentionedNodeIds ?? []).includes(id)) return 'mentioned';
+  for (let cur = state.model.nodes[target.parentId]; cur && cur.id !== state.model.rootId; cur = state.model.nodes[cur.parentId]) {
+    if ((c.mentionedNodeIds ?? []).includes(cur.id)) return 'mentioned';
+  }
+  return null;
+}
+
+export function conceptMatches(state, id) {
+  return Boolean(conceptMatchKind(state, id));
 }
 
 export function resolvedSelection(state) {
@@ -143,6 +166,7 @@ export function visibleLink(state, link) {
   if (state.filter === 'primary') return link.kind === 'primary';
   if (state.filter === 'fact') return link.epistemic?.kind === 'FACT';
   if (state.filter === 'inference') return link.epistemic?.kind === 'INFERENCE';
+  if (state.filter === 'relay') return link.epistemic?.kind === 'RELAY';
   if (state.filter === 'debt') return link.epistemic?.kind === 'DEBT';
   if (state.filter === 'gaps') {
     return ['DEBT', 'CONFLICT'].includes(link.epistemic?.kind) || [link.from.node, link.to.node].some(id => {

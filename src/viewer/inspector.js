@@ -6,6 +6,7 @@ import {
 } from '../core/layout.mjs';
 import {
   button,
+  conceptMatchKind,
   currentConcept,
   currentFlow,
   currentNode,
@@ -14,7 +15,7 @@ import {
 } from './state.js';
 
 export function createInspectorRenderer(ctx) {
-  const { $, state, options, apiBase, embedded, select, startPeel, navigate, render } = ctx;
+  const { $, state, options, apiBase, embedded, select, startPeel, navigate, highlight, render } = ctx;
   let evidenceSeq = 0;
 
   function bumpEvidenceSeq() {
@@ -50,10 +51,50 @@ export function createInspectorRenderer(ctx) {
     return row;
   }
 
+  function renderEvidenceEdgeButtons(parent, edges) {
+    if (!edges?.length) {
+      parent.append(el('p', '暂无扫描证据边'));
+      return;
+    }
+    for (const edge of edges) {
+      if (edge.kind === 'db') {
+        const arrow = typeof edge.id === 'string' ? edge.id.indexOf('->') : -1;
+        const target = arrow !== -1 ? edge.id.slice(arrow + 2) : edge.id;
+        if (target && !target.startsWith('db:bay:')) {
+          parent.append(button(`SQL · ${target} (${edge.count ?? 1})`, () => evidence('/api/sql-evidence?target=' + encodeURIComponent(target)), 'item evidence-item'));
+        } else if (edge.samples?.length) {
+          for (const s of edge.samples) {
+            if (s.file) parent.append(evidenceButton(s.file, s.line || 1, `${s.operation || 'SQL'} · ${s.file}:${s.line || 1}`));
+          }
+        } else {
+          parent.append(inspectorRow(edge.kind, edge.id));
+        }
+        continue;
+      }
+      if (edge.samples?.length) {
+        for (const s of edge.samples) {
+          if (s.from) {
+            const label = `${s.from}:${s.line || 1}${s.to ? ` → ${s.to}` : ''}`;
+            parent.append(evidenceButton(s.from, s.line || 1, label));
+          } else if (s.file) {
+            parent.append(evidenceButton(s.file, s.line || 1, `${s.file}:${s.line || 1}`));
+          }
+        }
+        continue;
+      }
+      if (edge.kind === 'file' && typeof edge.id === 'string') {
+        const arrow = edge.id.indexOf('->');
+        const fromFile = arrow !== -1 ? edge.id.slice(0, arrow) : edge.id;
+        parent.append(evidenceButton(fromFile, 1, edge.id));
+        continue;
+      }
+      parent.append(inspectorRow(edge.kind, edge.id));
+    }
+  }
+
   function linkEvidenceCard(edges) {
-    const card = inspectorCard('证据边');
-    if (!edges?.length) card.append(el('p', '暂无扫描证据边'));
-    for (const edge of edges || []) card.append(inspectorRow(edge.kind, edge.id));
+    const card = inspectorCard(`证据边 · ${edges?.length || 0}`);
+    renderEvidenceEdgeButtons(card, edges);
     return card;
   }
 
@@ -88,13 +129,14 @@ export function createInspectorRenderer(ctx) {
 
   async function evidence(url) {
     const seq = ++evidenceSeq;
-    const inspector = $('inspector');
+    const panel = $('evidence-panel') || $('inspector');
     let box = $('evidence-view');
     if (!box) {
       box = el('div');
       box.dataset.role = 'evidence-view';
-      inspector.append(box);
+      panel.replaceChildren(box);
     }
+    if (panel.dataset.role === 'evidence-panel') panel.hidden = false;
     box.textContent = '正在读取证据…';
     try {
       const parsed = new URL(url, 'http://viewer.local');
@@ -112,14 +154,26 @@ export function createInspectorRenderer(ctx) {
         if (!r.ok) throw new Error(data.error || '证据读取失败');
       }
       if (seq !== evidenceSeq || !box.isConnected) return;
+      const items = Array.isArray(data) ? data : [data];
       box.replaceChildren();
-      for (const item of Array.isArray(data) ? data : [data]) {
+      const closeAll = () => {
+        box.remove();
+        if (panel.dataset.role === 'evidence-panel') panel.hidden = true;
+      };
+      const topBar = el('div', undefined, 'evidence-bar');
+      topBar.append(
+        el('strong', `证据预览 · ${items.length} 项`),
+        button('关闭 ×', closeAll, 'evidence-close-all'),
+      );
+      box.append(topBar);
+      items.forEach((item, idx) => {
         const snippet = item.snippet || item;
-        const head = el('div', undefined, 'evidence-head');
-        head.append(el('strong', `${item.operation || '源码'} · ${snippet.file || item.file || ''}`), button('关闭 ×', () => box.remove()));
-        box.append(head);
+        const details = el('details', undefined, 'evidence-accordion');
+        details.open = idx === 0;
+        const summary = el('summary', `${item.operation || '源码'} · ${snippet.file || item.file || ''}${snippet.highlightLine ? `:${snippet.highlightLine}` : ''}`);
+        details.append(summary);
         if (snippet.kind === 'directory') {
-          box.append(el('pre', (snippet.entries || []).join('\n'), 'code'));
+          details.append(el('pre', (snippet.entries || []).join('\n'), 'code'));
         } else {
           const pre = el('pre', undefined, 'code');
           const hl = snippet.highlightLine || item.highlightLine || req.line;
@@ -127,10 +181,11 @@ export function createInspectorRenderer(ctx) {
             const number = (snippet.startLine || 1) + i;
             pre.append(el('div', `${String(number).padStart(5)}  ${line}`, number === hl ? 'evidence-highlight' : ''));
           });
-          box.append(pre);
+          details.append(pre);
         }
-      }
-      box.scrollIntoView?.({ block: 'nearest' });
+        box.append(details);
+      });
+      panel.scrollIntoView?.({ block: 'nearest' });
     } catch (e) {
       if (seq === evidenceSeq && box.isConnected) box.textContent = e.message;
     }
@@ -164,11 +219,18 @@ export function createInspectorRenderer(ctx) {
       const c = state.model.nodes[state.model.rootId]?.cognition || {
         factLinkCount: state.model.validation?.epistemicSummary?.FACT || 0,
         inferenceLinkCount: state.model.validation?.epistemicSummary?.INFERENCE || 0,
+        relayLinkCount: state.model.validation?.epistemicSummary?.RELAY || 0,
         debtLinkCount: state.model.validation?.epistemicSummary?.DEBT || 0,
         conflictLinkCount: state.model.validation?.epistemicSummary?.CONFLICT || 0,
       };
       const breakdown = el('div', undefined, 'epistemic-breakdown');
-      for (const [kind, count] of [['FACT', c.factLinkCount], ['INFERENCE', c.inferenceLinkCount], ['DEBT', c.debtLinkCount], ['CONFLICT', c.conflictLinkCount]]) {
+      for (const [kind, count] of [
+        ['FACT', c.factLinkCount],
+        ['INFERENCE', c.inferenceLinkCount],
+        ['RELAY', c.relayLinkCount ?? state.model.validation?.epistemicSummary?.RELAY ?? 0],
+        ['DEBT', c.debtLinkCount],
+        ['CONFLICT', c.conflictLinkCount],
+      ]) {
         breakdown.append(el('span', `${kind} ${count}`, `epistemic-pill ${kind.toLowerCase()}`));
       }
       inspector.append(breakdown);
@@ -179,7 +241,11 @@ export function createInspectorRenderer(ctx) {
 
       section(inspector, '未声明的真实耦合');
       inspector.append(el('p', '以下依赖来自静态扫描，是真实代码中尚未明确绘入概念连线的耦合。'));
-      listing(inspector, state.model.validation.warnings.filter(w => w.code === 'undeclared_coupling'), w => {
+      const undeclared = state.model.validation.warnings.filter(w => w.code === 'undeclared_coupling');
+      if (!undeclared.length) {
+        inspector.append(el('p', '✓ 0 项未声明耦合', 'truth-ok'));
+      }
+      listing(inspector, undeclared, w => {
         const d = el('details');
         d.append(el('summary', `${w.from} → ${w.to} · ${w.runtimeCount} 处`));
         for (const sample of w.samples || []) {
@@ -260,7 +326,7 @@ export function createInspectorRenderer(ctx) {
         rich(reason, link.epistemic?.reason || '');
         const kind = link.epistemic?.kind || 'INFERENCE';
         part.append(el('strong', link.label), endpoints, el('span', kind, `epistemic-pill ${kind.toLowerCase()}`), reason);
-        for (const ev of link.epistemic?.evidenceEdges || []) part.append(el('p', `${ev.kind} · ${ev.id}`));
+        if (link.epistemic?.evidenceEdges?.length) renderEvidenceEdgeButtons(part, link.epistemic.evidenceEdges);
         inspector.append(part);
       }
       return;
@@ -326,7 +392,13 @@ export function createInspectorRenderer(ctx) {
           }, 'item'));
         }
         const e = data.epistemic || { kind: 'INFERENCE', reason: '', evidenceEdges: [] };
-        const titles = { FACT: '✓ FACT · 静态扫描实证', INFERENCE: '◎ INFERENCE · 跨边界语义推导', DEBT: '⚠ DEBT · 治理债', CONFLICT: '⚠ CONFLICT · 证据冲突' };
+        const titles = {
+          FACT: '✓ FACT · 静态扫描实证',
+          INFERENCE: '◎ INFERENCE · 跨边界语义推导',
+          RELAY: e.grounded ? '↳ RELAY · 边界端口委派（承接实证）' : '↳ RELAY · 边界端口委派（承接推导）',
+          DEBT: '⚠ DEBT · 治理债',
+          CONFLICT: '⚠ CONFLICT · 证据冲突',
+        };
         const reason = el('p');
         rich(reason, e.reason);
         inspector.append(el('p', titles[e.kind] || e.kind, `epistemic-pill ${e.kind.toLowerCase()}`), reason, linkEvidenceCard(e.evidenceEdges));
@@ -337,6 +409,31 @@ export function createInspectorRenderer(ctx) {
         if (value) metadata.append(inspectorRow(label, typeof value === 'object' ? JSON.stringify(value) : value));
       }
       if (metadata.childElementCount > 1) inspector.append(metadata);
+      if (!isLink) {
+        const endpointSide = s.side === 'in'
+          ? (s.ownerNodeId === '$self' ? 'from' : 'to')
+          : (s.ownerNodeId === '$self' ? 'to' : 'from');
+        const touchingLinks = (cur?.links ?? []).filter(l => l[endpointSide]?.node === s.ownerNodeId && l[endpointSide]?.port === s.portId);
+        const portLinksCard = inspectorCard(`关联契约 · ${touchingLinks.length}`);
+        if (!touchingLinks.length) portLinksCard.append(el('p', '当前层级无直接关联连线'));
+        for (const l of touchingLinks) {
+          const kind = l.epistemic?.kind || 'INFERENCE';
+          const row = button(`[${kind}] ${l.label || l.id}`, () => select('link', state.layout?.links?.find(x => (x.members || [x]).some(m => m.id === l.id)) || l), 'item');
+          portLinksCard.append(row);
+        }
+        inspector.append(portLinksCard);
+        if (state.peel && state.peel.port?.id === s.portId) {
+          const traceCard = inspectorCard(`IOAYN 追踪路径 · ${state.peel.trace.maxHop} 跳`);
+          for (const hop of state.peel.trace.hops) {
+            const names = hop.nodeIds.map(id => state.model.nodes[id]?.name || id).join('、') || '边界端口';
+            traceCard.append(inspectorRow(`第 ${hop.hop} 跳`, names));
+          }
+          for (const stop of state.peel.trace.stoppedNodes || []) {
+            traceCard.append(inspectorRow('止步诊断', `${state.model.nodes[stop.nodeId]?.name || stop.nodeId}：${stop.reason}`));
+          }
+          inspector.append(traceCard);
+        }
+      }
       return;
     }
 
@@ -351,9 +448,9 @@ export function createInspectorRenderer(ctx) {
     const cognition = data.cognition || { factLinkCount: 0, inferenceLinkCount: 0, conflictLinkCount: 0, gapCount: 0 };
     const grid = el('div', undefined, 'insp-kpi-grid');
     for (const [label, value] of [
-      ['文件', `${m.fileCount || 0}${m.dirtyFileCount ? ` · ${m.dirtyFileCount} 变更` : ''}`],
+      ['文件', `${m.fileCount || 0}${m.dirtyFileCount ? ` · ${m.dirtyFileCount}变` : ''}`],
       ['路由', m.routeCount || 0],
-      ['数据库', m.dbTableCount ? `表 ${m.dbTableCount}` : `读${m.dbReadCount || 0}/写${m.dbWriteCount || 0}`],
+      ['数据库', m.dbTableCount ? `表 ${m.dbTableCount}` : `R${m.dbReadCount || 0} / W${m.dbWriteCount || 0}`],
       ['实证 / 推导', `${cognition.factLinkCount} / ${cognition.inferenceLinkCount}`],
     ]) {
       const tile = el('div');
@@ -361,6 +458,29 @@ export function createInspectorRenderer(ctx) {
       grid.append(tile);
     }
     inspector.append(grid, prose(data.summary || ''));
+
+    // When a child node is selected on canvas, show its inbound/outbound contracts with bidirectional edge hover.
+    if (s?.type === 'node' && state.layout?.links?.length) {
+      const nodeLinks = state.layout.links.filter(l => l.from.node === data.id || l.to.node === data.id);
+      if (nodeLinks.length) {
+        const relCard = el('details', undefined, 'insp-card');
+        relCard.open = nodeLinks.length <= 8;
+        relCard.append(el('summary', `关联交互契约 · ${nodeLinks.length}`));
+        const list = el('div');
+        for (const link of nodeLinks) {
+          const dir = link.from.node === data.id ? '发出 →' : '← 接收';
+          const peerId = link.from.node === data.id ? link.to.node : link.from.node;
+          const peerName = peerId === '$self' ? '边界' : (state.model.nodes[peerId]?.name || peerId);
+          const ep = link.epistemic?.kind || 'INFERENCE';
+          const btn = button(`${dir} ${peerName} · ${link.label || link.id} [${ep}]`, () => select('link', link), 'item contract-hover-row');
+          btn.addEventListener('mouseenter', () => highlight?.({ type: 'link', data: link }));
+          btn.addEventListener('mouseleave', () => highlight?.(null));
+          list.append(btn);
+        }
+        relCard.append(list);
+        inspector.append(relCard);
+      }
+    }
 
     const contextualSteps = currentFlow(state)?.steps.filter(step => step.nodeId === data.id) || [];
     if (contextualSteps.length) {
@@ -387,8 +507,14 @@ export function createInspectorRenderer(ctx) {
     }
 
     if (state.concept) {
-      const c = currentConcept(state);
-      if (c) inspector.append(el('p', c.enforcedNodeIds.includes(data.id) ? '直接执行不变量' : '子树包含防线或概念提及'));
+      const kind = conceptMatchKind(state, data.id);
+      const labels = {
+        direct: '🛡 直接执行防线不变量',
+        inherited: '🛡 继承自所属模块/域的防线不变量',
+        descendant: '子树包含防线执行节点',
+        mentioned: '概念关联节点',
+      };
+      if (kind) inspector.append(el('p', labels[kind]));
     }
 
     for (const [key, title, side] of [['inputs', '输入端口', 'in'], ['outputs', '输出端口', 'out']]) {

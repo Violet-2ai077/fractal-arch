@@ -68,7 +68,7 @@ export function bindViewerInteractions(ctx) {
     state.flow = null;
     state.peel = null;
     state.concept = null;
-    if (hadProjection) {
+    if (hadProjection || state.layout?.backbone) {
       syncHash();
       render();
     } else {
@@ -90,7 +90,21 @@ export function bindViewerInteractions(ctx) {
   $('drawer-toggle').onclick = () => { $('drawer').classList.toggle('hidden'); requestAnimationFrame(fit); };
   $('back-level').onclick = () => { const cur = currentNode(state); if (cur?.parentId) navigate(cur.parentId); };
   $('theme').onclick = () => { root.classList.toggle('dark'); };
-  $('view-diagram').onclick = () => { state.viewMode = 'diagram'; if (state.selected?.type === 'matrix') state.selected = null; render(); fit(); };
+  if ($('view-compound')) {
+    $('view-compound').onclick = () => {
+      state.viewMode = 'diagram';
+      state.compoundOverview = true;
+      state.selected = null; state.hover = null;
+      render(true);
+    };
+  }
+  $('view-diagram').onclick = () => {
+    state.viewMode = 'diagram';
+    if ($('view-compound') && !$('view-compound').hidden) state.compoundOverview = false;
+    if (state.selected?.type === 'matrix') state.selected = null;
+    state.hover = null;
+    render(true);
+  };
   $('view-matrix').onclick = () => { stopPlayback(); state.flow = null; state.peel = null; state.selected = null; state.hover = null; state.viewMode = 'matrix'; syncHash(); render(); };
   $('fit').onclick = fit;
   $('plus').onclick = () => zoom(1.2);
@@ -104,6 +118,11 @@ export function bindViewerInteractions(ctx) {
     state.concept = e.target.value || null; state.peel = null; state.flow = null;
     state.hover = null; state.selected = null; state.tab = 'inspect';
     clearProjectionFilter(); $('drawer').classList.remove('hidden'); syncHash(); render();
+  };
+  $('wiring-toggle').onclick = () => {
+    if (state.flow || state.peel || !state.layout) return;
+    state.wiringMode[state.id] = state.layout.backbone ? 'full' : 'backbone';
+    state.hover = null; state.selected = null; render();
   };
   $('bundle-toggle').onclick = () => {
     if (state.flow || state.peel || !state.layout) return;
@@ -121,6 +140,7 @@ export function bindViewerInteractions(ctx) {
   $('legend').onclick = () => {
     const p = $('legend-panel');
     p.hidden = !p.hidden;
+    if (!p.hidden) $('results').hidden = true;
     p.replaceChildren();
     p.append(el('div', '结构语义色（默认静默态一眼区分）', 'legend-section'));
     for (const [label, cssVar] of [
@@ -327,12 +347,14 @@ export function bindViewerInteractions(ctx) {
   canvas.addEventListener('pointerup', finishDrag);
   canvas.addEventListener('pointercancel', finishDrag);
 
+  $('search').addEventListener('focus', () => { $('legend-panel').hidden = true; });
   $('search').addEventListener('input', e => {
     const q = e.target.value.trim().toLowerCase();
     const out = $('results');
     out.replaceChildren();
     out.hidden = !q;
     if (!q || !state.model) return;
+    $('legend-panel').hidden = true;
     const matches = [];
     for (const record of state.model.searchIndex?.dbObjects || []) {
       if (record.name.toLowerCase().includes(q)) {
@@ -435,6 +457,43 @@ export function bindViewerInteractions(ctx) {
       stepBy(1);
     }
   });
+
+  // Draggable drawer width resizer (340px - 760px, double-click resets, persisted in localStorage).
+  const drawer = $('drawer');
+  const resizer = $('drawer-resizer');
+  const STORAGE_KEY = 'fractal-arch:drawer-width';
+  try {
+    const savedW = Number(globalThis.localStorage?.getItem(STORAGE_KEY));
+    if (Number.isFinite(savedW) && savedW >= 340 && savedW <= 760) drawer.style.width = `${savedW}px`;
+  } catch {}
+  if (resizer) {
+    resizer.addEventListener('dblclick', () => {
+      drawer.style.width = '';
+      try { globalThis.localStorage?.removeItem(STORAGE_KEY); } catch {}
+      requestAnimationFrame(fit);
+    });
+    resizer.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const startX = e.clientX;
+      const startW = drawer.getBoundingClientRect().width || 412;
+      resizer.classList.add('dragging');
+      const onMove = ev => {
+        const nextW = Math.max(340, Math.min(760, Math.round(startW + (startX - ev.clientX))));
+        drawer.style.width = `${nextW}px`;
+      };
+      const onUp = () => {
+        resizer.classList.remove('dragging');
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        const finalW = Math.round(drawer.getBoundingClientRect().width || 412);
+        try { globalThis.localStorage?.setItem(STORAGE_KEY, String(finalW)); } catch {}
+        requestAnimationFrame(fit);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  }
 
   on(window, 'resize', fit);
 

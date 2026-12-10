@@ -21,7 +21,7 @@ import {
 } from './project.mjs';
 
 export { censusProject } from './census.mjs';
-export { runGit, gitCommit, gitStatus } from './git-status.mjs';
+export { runGit, gitCommit, gitStatus, validateGitRef, collectChangedFiles } from './git-status.mjs';
 export { loadExtractorPlugins } from './plugin-loader.mjs';
 
 const sortedEntries = dir => fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));

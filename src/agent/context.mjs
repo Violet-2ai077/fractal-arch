@@ -167,16 +167,83 @@ export function buildAgentContext(projectRoot = '.', {
     if (isModuleContainer(focusNode)) {
       const modId = focusNode.moduleId;
       const scan = (graph.nodes ?? []).find(n => n.id === modId);
+      const modFiles = scan?.files ?? [];
+      const modFileSet = new Set(modFiles);
       const internalFileEdges = fileEdges.filter(e => e.moduleId === modId);
       const crossEdges = (graph.edges ?? []).filter(e => e.from === modId || e.to === modId);
+
+      // Compute architectural centrality from the FULL fileGraph (including cross-module file edges where moduleId == null).
+      const inDeg = new Map();
+      const outDeg = new Map();
+      const crossTouch = new Map();
+      const routeCountByFile = new Map();
+      const sqlDefByFile = new Map();
+      const exportCountByFile = new Map();
+
+      for (const e of internalFileEdges) {
+        const w = e.count ?? 1;
+        outDeg.set(e.from, (outDeg.get(e.from) ?? 0) + w);
+        inDeg.set(e.to, (inDeg.get(e.to) ?? 0) + w);
+      }
+      for (const e of fileEdges) {
+        if (e.moduleId) continue;
+        const w = e.count ?? 1;
+        if (modFileSet.has(e.from)) crossTouch.set(e.from, (crossTouch.get(e.from) ?? 0) + w);
+        if (modFileSet.has(e.to)) crossTouch.set(e.to, (crossTouch.get(e.to) ?? 0) + w);
+      }
+      for (const r of scan?.surfaces?.routes ?? []) {
+        if (r.file) routeCountByFile.set(r.file, (routeCountByFile.get(r.file) ?? 0) + 1);
+      }
+      for (const exp of scan?.surfaces?.exports ?? []) {
+        if (exp.file) exportCountByFile.set(exp.file, (exportCountByFile.get(exp.file) ?? 0) + 1);
+      }
+      for (const group of ['tables', 'functions']) {
+        for (const obj of Object.values(graph.dbIndex?.[group] ?? {})) {
+          if (obj.definedIn && modFileSet.has(obj.definedIn)) {
+            sqlDefByFile.set(obj.definedIn, (sqlDefByFile.get(obj.definedIn) ?? 0) + 1);
+          }
+        }
+      }
+
+      const fileScore = f =>
+        (inDeg.get(f) ?? 0) +
+        (outDeg.get(f) ?? 0) +
+        3 * (crossTouch.get(f) ?? 0) +
+        2 * (routeCountByFile.get(f) ?? 0) +
+        2 * (sqlDefByFile.get(f) ?? 0);
+
+      const rankedFiles = [...modFiles].sort((a, b) => fileScore(b) - fileScore(a) || a.localeCompare(b));
+      const rankedInternalEdges = [...internalFileEdges].sort((a, b) =>
+        ((fileScore(b.from) + fileScore(b.to)) - (fileScore(a.from) + fileScore(a.to))) ||
+        ((b.count ?? 1) - (a.count ?? 1)) ||
+        a.from.localeCompare(b.from) ||
+        a.to.localeCompare(b.to));
+
+      // Compact directory-level skeleton preserved across budget truncation passes.
+      const dirGroups = new Map();
+      for (const f of rankedFiles) {
+        const dir = path.posix.dirname(f);
+        if (!dirGroups.has(dir)) dirGroups.set(dir, { dir, fileCount: 0, topFiles: [], routeCount: 0, exportCount: 0 });
+        const g = dirGroups.get(dir);
+        g.fileCount++;
+        if (g.topFiles.length < 3) g.topFiles.push(f);
+        g.routeCount += routeCountByFile.get(f) ?? 0;
+        g.exportCount += exportCountByFile.get(f) ?? 0;
+      }
+      const directorySummary = [...dirGroups.values()]
+        .sort((a, b) => b.fileCount - a.fileCount || a.dir.localeCompare(b.dir))
+        .slice(0, 24);
+
       moduleFacts = {
         moduleId: modId,
         paths: (config.modules ?? []).find(m => m.id === modId)?.paths ?? [],
-        files: scan?.files ?? [],
+        totalFileCount: modFiles.length,
+        directorySummary,
+        files: rankedFiles,
         dirtyFiles: scan?.dirtyFiles ?? [],
         routes: scan?.surfaces?.routes ?? [],
         exports: scan?.surfaces?.exports ?? [],
-        internalFileEdges,
+        internalFileEdges: rankedInternalEdges,
         crossModuleEdges: crossEdges.map(e => ({
           id: e.id, from: e.from, to: e.to, runtimeCount: e.runtimeCount, kinds: e.kinds,
           samples: (e.samples ?? []).slice(0, 4),

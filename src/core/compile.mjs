@@ -203,6 +203,44 @@ function attachFacts(model, { graph, diff, evidenceStatus }) {
   const modules = new Map();
   const owners = new Map();
 
+  // Per-file SQL read/write/fn summaries: prefer exact scanner `fileSummaries`, fallback to object/edge samples for older facts.json.
+  const fileSqlSummaries = new Map();
+  const rawFileSummaries = graph.database?.fileSummaries;
+  if (rawFileSummaries && typeof rawFileSummaries === 'object') {
+    for (const [file, counts] of Object.entries(rawFileSummaries)) {
+      fileSqlSummaries.set(file, {
+        read: counts.read ?? 0,
+        write: counts.write ?? 0,
+        fn: counts.fn ?? 0,
+        defines: counts.defines ?? 0,
+      });
+    }
+  } else {
+    const bump = (file, field) => {
+      if (!file) return;
+      const cur = fileSqlSummaries.get(file) ?? { read: 0, write: 0, fn: 0, defines: 0 };
+      cur[field]++;
+      fileSqlSummaries.set(file, cur);
+    };
+    for (const obj of objects) {
+      if (obj.file) bump(obj.file, 'defines');
+    }
+    for (const edge of graph.dbEdges ?? []) {
+      if (edge.level !== 'object') continue;
+      for (const [op, samples] of Object.entries(edge.samplesByKind ?? {})) {
+        if (!['read', 'write', 'fn'].includes(op)) continue;
+        for (const s of samples ?? []) bump(s.file, op);
+      }
+    }
+  }
+  const dbObjectsByFile = new Map();
+  for (const obj of objects) {
+    if (!obj.file) continue;
+    const list = dbObjectsByFile.get(obj.file) ?? [];
+    list.push(obj);
+    dbObjectsByFile.set(obj.file, list);
+  }
+
   for (const node of Object.values(model.nodes)) {
     if (!isModuleContainer(node)) continue;
     const scan = scans.get(node.moduleId);
@@ -243,6 +281,19 @@ function attachFacts(model, { graph, diff, evidenceStatus }) {
         facts.dirtyFiles = dirty.filter(match);
         facts.routes = routes.filter(route => match(route.file));
         facts.exports = exports.filter(symbol => match(symbol.file) || match(symbol.entry));
+        const componentDbObjects = [];
+        for (const file of facts.files) {
+          const sqlCounts = fileSqlSummaries.get(file);
+          if (sqlCounts) {
+            facts.dbReadCount += sqlCounts.read;
+            facts.dbWriteCount += sqlCounts.write;
+            facts.dbFnCount += sqlCounts.fn;
+          }
+          for (const obj of dbObjectsByFile.get(file) ?? []) componentDbObjects.push(obj);
+        }
+        if (componentDbObjects.length) {
+          facts.dbObjects = byKey(componentDbObjects, o => o.kind + ':' + o.name);
+        }
         attachModuleEvidenceStatus(node, moduleStatus, true, model.nodes[node.parentId]?.flows ?? []);
       } else {
         const sql = touches.initiated.get(node.moduleId) ?? emptyDbCounts();

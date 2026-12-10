@@ -108,7 +108,8 @@ uvicorn.run(app, port=9977)
   assert.deepEqual(jobs.surfaces.routes, [{ method: 'POST', path: '/process', line: 1, file: 'worker/service.py' }]);
   assert.equal(api.surfaces.routes[0].path, '/items/');
   assert.equal(result.graph.edges.find(e => e.id === 'api->signing').samples[0].line, 1);
-  assert.deepEqual(Object.keys(result.graph.edges.find(e => e.id === 'api->jobs').kinds).sort(), ['http', 'queue', 'shared-db']);
+  assert.deepEqual(Object.keys(result.graph.edges.find(e => e.id === 'api->jobs').kinds).sort(), ['http', 'queue']);
+  assert.deepEqual(Object.keys(result.graph.edges.find(e => e.id === 'jobs->api').kinds).sort(), ['shared-db']);
   assert.deepEqual(result.graph.database.moduleSummaries.jobs, { read: 1, write: 0, fn: 0 });
   assert.equal(result.graph.dbIndex.functions.rollup.definedLine, 2);
   const model = compileFractalModel(result);
@@ -437,4 +438,123 @@ test('no-AI discovery records source-bearing tooling directories as explicit exc
   assert.deepEqual(config.modules.map(module => module.id).sort(), ['api', 'core']);
   assert.deepEqual(config.exclude.map(entry => entry.path), ['scripts']);
   assert.deepEqual(unmappedTerritories, []);
+});
+
+test('SQL ignores reserved/system identifiers and does not emit inverted owner -> reader shared-db edge', async t => {
+  const { root, put } = fixture(t);
+  put('.arch/arch.config.json', JSON.stringify({
+    schemaVersion: 2,
+    projectName: 'sql-truth',
+    modules: [
+      { id: 'app', paths: ['src/app'] },
+      { id: 'ops', paths: ['scripts'] },
+    ],
+  }));
+  put('src/app/store.ts', `
+    db.exec('CREATE TABLE IF NOT EXISTS ticket (id TEXT PRIMARY KEY)');
+    db.exec('INSERT INTO ticket VALUES (?)');
+    db.exec('SELECT name FROM sqlite_master WHERE type = "table"');
+    const msg = 'SELECT * FROM set; UPDATE owner info failed';
+  `);
+  put('scripts/check.mjs', `
+    db.prepare('SELECT id FROM ticket').all();
+  `);
+  const { graph } = await scanProject(root, { write: false });
+  const tables = Object.keys(graph.dbIndex.tables);
+  assert.deepEqual(tables, ['ticket']);
+  assert.equal(graph.edges.find(e => e.id === 'app->ops'), undefined, 'owner must not depend on reader via inverted shared-db');
+  const opsToApp = graph.edges.find(e => e.id === 'ops->app');
+  assert.ok(opsToApp, 'reader must depend on DDL owner via database edge');
+  assert.equal(opsToApp.kinds.database, 1);
+});
+
+test('native node:http prefix slicing, route tables, and scan.httpPrefixes role disambiguation extract FACT HTTP edges', async t => {
+  const { root, put } = fixture(t);
+  put('.arch/arch.config.json', JSON.stringify({
+    schemaVersion: 2,
+    projectName: 'http-native',
+    modules: [
+      { id: 'app', paths: ['src/app'] },
+      { id: 'web', paths: ['src/web'] },
+    ],
+    scan: {
+      httpPrefixes: ['/orchestrator/api/'],
+      httpServerModules: ['app'],
+    },
+  }));
+  put('src/app/v2-http.ts', `
+    import type { IncomingMessage, ServerResponse } from 'node:http';
+    export function handle(req: IncomingMessage, res: ServerResponse, url: URL) {
+      const p = url.pathname.slice('/orchestrator/api/v2/'.length);
+      if (p === 'desk') return res.end('ok');
+      if (p.startsWith('commands/')) return res.end('cmd');
+    }
+  `);
+  put('src/app/api.ts', `
+    export interface Api {
+      'GET /orchestrator/api/state': { ok: boolean };
+    }
+  `);
+  put('src/web/client.ts', `
+    export async function load() {
+      await fetch('/orchestrator/api/v2/desk');
+      await fetch('/orchestrator/api/state');
+      return new EventSource('/orchestrator/api/v2/commands/run');
+    }
+  `);
+  const { graph } = await scanProject(root, { write: false });
+  const appNode = graph.nodes.find(n => n.id === 'app');
+  const routePaths = appNode.surfaces.routes.map(r => r.path);
+  assert.ok(routePaths.includes('/orchestrator/api/v2/desk'), 'sliced native pathname route extracted');
+  assert.ok(routePaths.includes('/orchestrator/api/state'), 'typed route table extracted');
+  const webToApp = graph.edges.find(e => e.id === 'web->app');
+  assert.ok(webToApp && webToApp.kinds.http >= 2, 'web -> app HTTP calls linked to routes');
+  assert.equal(graph.edges.find(e => e.id === 'app->web'), undefined, 'role disambiguation must prevent reverse fake edge');
+});
+
+test('built-in Tier-0 Rust & Go extractors resolve crates/go.mod and yield to external mode:override resolvers', async t => {
+  const { root, put } = fixture(t);
+  put('go.mod', 'module example.com/mono\n');
+  put('go-gw/main.go', 'package main\nimport "example.com/mono/go-svc"\nfunc Start() { http.HandleFunc("/ping", h) }\n');
+  put('go-svc/svc.go', 'package svc\nfunc Work() {}\n');
+  put('rs-cli/Cargo.toml', '[package]\nname = "rs-cli"\n');
+  put('rs-cli/src/main.rs', 'use rs_core::run;\n#[tauri::command]\npub fn ping() { run(); }\n');
+  put('rs-core/Cargo.toml', '[package]\nname = "rs-core"\n');
+  put('rs-core/src/lib.rs', 'pub fn run() {}\n');
+  put('plugins/override-rs.mjs', `
+    export default {
+      name: 'override-rs',
+      extensions: ['.rs'],
+      mode: 'override',
+      extractFile() { return { imports: [{ specifier: 'custom_override', line: 1 }] }; },
+      resolveImport(from, entry) {
+        if (entry.specifier === 'custom_override') return { moduleId: 'go-svc', file: 'go-svc/svc.go' };
+        return null;
+      },
+    };
+  `);
+  put('.arch/arch.config.json', JSON.stringify({
+    schemaVersion: 2,
+    projectName: 'polyglot-tier0',
+    modules: [
+      { id: 'go-gw', paths: ['go-gw'] },
+      { id: 'go-svc', paths: ['go-svc'] },
+      { id: 'rs-cli', paths: ['rs-cli'] },
+      { id: 'rs-core', paths: ['rs-core'] },
+    ],
+    exclude: [{ path: 'plugins', reason: 'test plugin' }],
+    plugins: [{ use: './plugins/override-rs.mjs', mode: 'override' }],
+  }));
+
+  // Without allowPlugins -> built-in Tier-0 Rust/Go work out of the box!
+  const builtinRes = await scanProject(root, { write: false });
+  assert.ok(builtinRes.graph.edges.some(e => e.id === 'go-gw->go-svc'));
+  assert.ok(builtinRes.graph.edges.some(e => e.id === 'rs-cli->rs-core'));
+  assert.ok(builtinRes.graph.nodes.find(n => n.id === 'go-gw').surfaces.routes.some(r => r.path === '/ping'));
+  assert.ok(builtinRes.graph.nodes.find(n => n.id === 'rs-cli').surfaces.exports.some(e => e.name === 'tauri:ping'));
+
+  // With allowPlugins -> external mode:override MUST preempt built-in resolveImport!
+  const overrideRes = await scanProject(root, { write: false, allowPlugins: true });
+  assert.ok(overrideRes.graph.edges.some(e => e.id === 'rs-cli->go-svc'), 'external override resolver must take precedence over builtin:rust');
+  assert.equal(overrideRes.graph.edges.some(e => e.id === 'rs-cli->rs-core'), false, 'builtin:rust must be bypassed when overridden');
 });

@@ -124,6 +124,21 @@
       "type": "boolean",
       "default": false
     },
+    "scan": {
+      "type": "object",
+      "description": "Safe declarative scanner hints (literal prefixes only, no raw RegExp).",
+      "additionalProperties": false,
+      "properties": {
+        "httpPrefixes": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "pattern": "^/" }
+        },
+        "httpServerModules": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "truth": {
       "type": "object",
       "additionalProperties": false,

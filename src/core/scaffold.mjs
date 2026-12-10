@@ -376,15 +376,12 @@ export function scaffoldFractalSpec({
   }
 
   // Wire a boundary port on L1 module container to its owning L2 cluster(s) (NEVER static portMappings on L1!).
-  function wireModulePort(moduleId, direction, key, label, medium, anchorFiles = []) {
+  // Supports idempotent capability port reuse (Fan-In) when called repeatedly with the same capability key.
+  function wireModulePort(moduleId, direction, key, label, medium, anchorFiles = [], { capability = false } = {}) {
     const unit = units.get(moduleId);
     const field = direction === 'in' ? 'inputs' : 'outputs';
-    const portId = `${direction}:${key}`;
-    unit.node[field].push(makePort(portId, label, medium));
 
-    if (!unit.clusters.size) return endpoint(unit.id, portId);
-
-    // Attribute boundary port to the L2 cluster(s) owning anchorFiles (or default entry/exit cluster).
+    // Attribute anchorFiles to L2 clusters first so capability ports can bucket stably by primary target cluster.
     const byCluster = new Map();
     for (const file of anchorFiles) {
       const cKey = unit.fileToCluster.get(file);
@@ -396,7 +393,7 @@ export function scaffoldFractalSpec({
     let targets;
     if (byCluster.size) {
       targets = [...byCluster.entries()]
-        .sort(([a], [b]) => a.localeCompare(b))
+        .sort(([aKey, aFiles], [bKey, bFiles]) => bFiles.size - aFiles.size || aKey.localeCompare(bKey))
         .map(([cKey, files]) => ({ cluster: unit.clusters.get(cKey), files }));
     } else {
       targets = pickDefaultClusters(unit, direction).map(cluster => ({
@@ -405,21 +402,43 @@ export function scaffoldFractalSpec({
       }));
     }
 
-    targets.forEach(({ cluster, files }, idx) => {
-      const childPortId = `${direction}:b:${key}`;
-      cluster.node[field].push(makePort(childPortId, label, medium));
+    const effectiveKey = capability
+      ? `cap:${targets[0]?.cluster?.key ?? 'root'}:${medium}`
+      : key;
+    const portId = `${direction}:${effectiveKey}`;
+    const portLabel = capability
+      ? (targets[0]?.cluster ? `${targets[0].cluster.label} (${medium})` : `${unit.node.name} (${medium})`)
+      : label;
+
+    if (!unit.node[field].some(p => p.id === portId)) {
+      unit.node[field].push(makePort(portId, portLabel, medium));
+    }
+
+    if (!unit.clusters.size) return endpoint(unit.id, portId);
+
+    const activeTargets = capability ? targets.slice(0, 1) : targets;
+    activeTargets.forEach(({ cluster, files }, idx) => {
+      const childPortId = `${direction}:b:${effectiveKey}`;
+      if (!cluster.node[field].some(p => p.id === childPortId)) {
+        cluster.node[field].push(makePort(childPortId, portLabel, medium));
+      }
       const anchorMap = direction === 'in' ? cluster.inAnchors : cluster.outAnchors;
-      anchorMap.set(childPortId, files);
+      const existingAnchors = anchorMap.get(childPortId) ?? new Set();
+      for (const f of files) existingAnchors.add(f);
+      anchorMap.set(childPortId, existingAnchors);
+
       const selfEnd = endpoint('$self', portId);
       const childEnd = endpoint(cluster.id, childPortId);
-      const linkId = targets.length === 1 ? `b:${portId}` : `b:${portId}:${idx}`;
-      unit.node.links.push(makeLink(
-        linkId,
-        direction === 'in' ? selfEnd : childEnd,
-        direction === 'in' ? childEnd : selfEnd,
-        label,
-        medium,
-      ));
+      const linkId = activeTargets.length === 1 ? `b:${portId}` : `b:${portId}:${idx}`;
+      if (!unit.node.links.some(l => l.id === linkId)) {
+        unit.node.links.push(makeLink(
+          linkId,
+          direction === 'in' ? selfEnd : childEnd,
+          direction === 'in' ? childEnd : selfEnd,
+          portLabel,
+          medium,
+        ));
+      }
     });
 
     return endpoint(unit.id, portId);
@@ -441,7 +460,7 @@ export function scaffoldFractalSpec({
       root.links.push(makeLink(
         key,
         wireModulePort(edge.from, 'out', key, label, medium, fromFiles),
-        wireModulePort(edge.to, 'in', key, label, medium, toFiles),
+        wireModulePort(edge.to, 'in', key, label, medium, toFiles, { capability: true }),
         label,
         medium,
         { coveredEdges: [edge.from + '->' + edge.to] },

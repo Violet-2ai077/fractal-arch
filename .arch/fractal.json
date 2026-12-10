@@ -966,8 +966,11 @@
         "src/core/concepts.mjs",
         "src/core/epistemic.mjs",
         "src/core/evidence.mjs",
+        "src/core/export-html.mjs",
+        "src/core/impact.mjs",
         "src/core/layout.mjs",
         "src/core/model.mjs",
+        "src/core/report.mjs",
         "src/core/scaffold.mjs",
         "src/core/schema.mjs",
         "src/core/validate.mjs"
@@ -1105,7 +1108,10 @@
       ],
       "evidenceFiles": [
         "src/core/compile.mjs",
-        "src/core/model.mjs"
+        "src/core/model.mjs",
+        "src/core/report.mjs",
+        "src/core/export-html.mjs",
+        "src/core/impact.mjs"
       ],
       "portMappings": [
         {
@@ -1484,7 +1490,9 @@
       ],
       "evidenceFiles": [
         "src/scanner/census.mjs",
+        "src/scanner/extractors/go.mjs",
         "src/scanner/extractors/python.mjs",
+        "src/scanner/extractors/rust.mjs",
         "src/scanner/extractors/sql.mjs",
         "src/scanner/extractors/ts-js.mjs",
         "src/scanner/git-status.mjs",
@@ -1597,7 +1605,9 @@
       ],
       "outputs": [],
       "evidenceFiles": [
+        "src/scanner/extractors/go.mjs",
         "src/scanner/extractors/python.mjs",
+        "src/scanner/extractors/rust.mjs",
         "src/scanner/extractors/sql.mjs",
         "src/scanner/extractors/ts-js.mjs"
       ],

@@ -210,3 +210,33 @@ test('large 24-node 48-edge graph routes quickly with binary-heap spatial-bucket
   assert.equal(preview.links.length, full.links.length);
   assert.ok(elapsedPreview < 250, `fastPreview took ${elapsedPreview.toFixed(1)}ms, expected < 250ms`);
 });
+
+test('Phase 3 layout: 7 children balance into 3 columns without redundant single-group zone, RELAY weight stays 0, and compactCards decouples from bundled', () => {
+  const nodes = {
+    mod: { id: 'mod', level: 1, role: 'process', inputs: [port('in:0')], outputs: [port('out:0')], children: [], links: [] },
+  };
+  for (let i = 0; i < 7; i++) {
+    const id = 'c' + i;
+    nodes[id] = { id, level: 2, role: 'component', inputs: [port('in')], outputs: [port('out')], children: [], links: [] };
+    nodes.mod.children.push(id);
+  }
+  nodes.mod.links.push(
+    { id: 'r1', label: 'in', medium: 'import', from: { node: '$self', port: 'in:0' }, to: { node: 'c0', port: 'in' }, epistemic: { kind: 'RELAY', grounded: true, evidenceEdges: [{ id: 'a->b', kind: 'code', count: 50 }] } },
+    { id: 'f1', label: 'c0->c1', medium: 'import', from: { node: 'c0', port: 'out' }, to: { node: 'c1', port: 'in' }, epistemic: { kind: 'FACT', evidenceEdges: [{ id: 'f->g', kind: 'file', count: 12 }] } },
+    { id: 'f2', label: 'c0->c1b', medium: 'http', from: { node: 'c0', port: 'out' }, to: { node: 'c1', port: 'in' }, epistemic: { kind: 'FACT', evidenceEdges: [{ id: 'f->h', kind: 'file', count: 3 }] } },
+    { id: 'r2', label: 'out', medium: 'import', from: { node: 'c6', port: 'out' }, to: { node: '$self', port: 'out:0' }, epistemic: { kind: 'RELAY', grounded: true, evidenceEdges: [] } },
+  );
+  const layout = layoutLevel({ rootId: 'mod', nodes }, 'mod', { bundled: true });
+  assert.equal(layout.zones.length, 0, 'single-group container must omit redundant zone wrapper');
+  assert.equal(new Set(layout.blocks.map(b => b.y)).size, 3, '7 children should wrap into 3+3+1 rows for ~1.6 aspect ratio');
+  const relayEdge = layout.links.find(l => l.id === 'r1');
+  assert.equal(relayEdge.evidenceWeight, 0, 'RELAY links must never inflate stroke weight from inherited evidence');
+  const factBundle = layout.links.find(l => l.bundled);
+  assert.equal(factBundle.evidenceWeight, 15, 'FACT bundle aggregates evidence weight');
+
+  // Decoupled compactCards=true with expandedPairs keeps cards compact while unbundling selected pairs (for Flow mode)
+  const flowLike = layoutLevel({ rootId: 'mod', nodes }, 'mod', { bundled: true, compactCards: true, expandedPairs: new Set(['c0=>c1']) });
+  assert.equal(flowLike.compactCards, true);
+  assert.equal(flowLike.blocks[0].height, 176);
+  assert.equal(flowLike.links.filter(l => l.from.node === 'c0' && l.to.node === 'c1').length, 2);
+});

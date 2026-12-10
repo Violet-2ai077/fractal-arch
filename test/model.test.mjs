@@ -182,7 +182,12 @@ test('3-layer and 4-layer models both ground internal links to FACT via fileGrap
     assert.equal(model.validation.ok, true);
     const handoff = model.nodes['mod:widget'].links.find(l => l.id === 'l2');
     assert.equal(handoff.epistemic.kind, 'FACT');
-    assert.deepEqual(handoff.epistemic.evidenceEdges, [{ id: 'src/widget/a.mjs->src/widget/b.mjs', kind: 'file', count: 1 }]);
+    assert.deepEqual(handoff.epistemic.evidenceEdges, [{
+      id: 'src/widget/a.mjs->src/widget/b.mjs',
+      kind: 'file',
+      count: 1,
+      samples: [{ from: 'src/widget/a.mjs', to: 'src/widget/b.mjs', line: 1 }],
+    }]);
     assert.ok(model.validation.epistemicSummary.FACT >= 1);
     assert.ok(model.validation.epistemicSummary.factRatio > 0);
   }
@@ -547,7 +552,7 @@ test('cognition counts a coupling touching both branches once and retains each o
   const { nodes } = compileFractalModel(input);
   assert.deepEqual(nodes.system.cognition, {
     evidenceState: 'conflict', gapCount: 5, undeclaredCouplingCount: 1,
-    factLinkCount: 0, inferenceLinkCount: 7, conflictLinkCount: 2, debtLinkCount: 1,
+    factLinkCount: 0, inferenceLinkCount: 0, conflictLinkCount: 2, debtLinkCount: 1, relayLinkCount: 7,
   });
   for (const id of ['domain:area', 'other', 'mod:widget', 'mod:peer']) {
     assert.equal(nodes[id].cognition.undeclaredCouplingCount, 1);
