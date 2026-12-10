@@ -9,7 +9,7 @@
 [![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
 
-**v0.2.3 — Zero-Dependency Agent-Native Architecture Compiler, Evidence Verifier & Interactive Explorer**
+**v0.3.0 — Zero-Dependency Agent-Native Architecture Compiler, Evidence Verifier & Interactive Explorer**
 
 `fractal-arch` turns any single repository, monorepo, or multi-repo workspace into a **verifiable, interactive fractal architecture map** with **zero runtime dependencies** (Node.js ≥ 20, zero-build native browser ESM).
 
@@ -22,6 +22,7 @@ AI agents can draw a beautiful architecture diagram, but none of them can prove 
 | Grading | Meaning |
 | :--- | :--- |
 | **FACT** | Backed by a real static edge (import, HTTP route, SQL object) found by `scan` |
+| **RELAY** | Structural boundary pass-through (`$self` delegation) inheriting grounding from parent cross-module facts |
 | **INFERENCE** | Authored intent that no static edge proves yet |
 | **DEBT** | Known, deliberately accepted technical debt |
 | **CONFLICT** | Redline violation, or evidence that broke after a refactor |
@@ -156,8 +157,10 @@ Every command except `skill` supports `--arch-dir <dir>` (resolved relative to `
 | `fractal-arch context [dir]` | Token-budgeted structured synthesis context for Coding Agents (auto-scans if `facts.json` is absent) | `--arch-dir`, `--focus <nodeId>`, `--budget <n>`, `--json` |
 | `fractal-arch patch [dir]` | Atomic partial merge, full replace, or transactional batch edit on `fractal.json` | `--arch-dir`, `--node`, `--replace`, `--remove-node`, `--concept`, `--scaffolded`, `--batch`, `--in`, `--json` |
 | `fractal-arch validate [dir]` | Port conservation, epistemic summary & anti-hallucination gate | `--arch-dir`, `--json`, `--strict` |
-| `fractal-arch serve [dir]` | Interactive explorer & live debugging workbench (serves invalid models + SSE `parse-error`) | `--arch-dir`, `--host`, `--port`, `--preview`, `--allowed-hosts`, `--allow-plugins` |
-| `fractal-arch export [dir]` | Export portable read-only model JSON (strips `fileGraph` & local paths) | `--arch-dir`, `--out <file>` |
+| `fractal-arch report [dir]` | Generate Markdown architecture handbook (Mermaid + scorecard + flows + concepts) | `--arch-dir`, `--lang zh\|en`, `--out <file>` |
+| `fractal-arch impact [dir]` | Git diff architecture blast-radius analysis (node-level bidirectional BFS) | `--arch-dir`, `--base <ref>`, `--head <ref>`, `--committed-only`, `--hops <n>`, `--json`, `--markdown` |
+| `fractal-arch serve [dir]` | Interactive explorer (L0 Compound Overview, Backbone/Full wiring, live diff overlay) | `--arch-dir`, `--host`, `--port <n\|auto>`, `--diff <base>`, `--preview`, `--allowed-hosts`, `--allow-plugins` |
+| `fractal-arch export [dir]` | Export portable JSON or zero-dependency single-file offline interactive HTML | `--arch-dir`, `--html`, `--out <file>` |
 | `fractal-arch skill` | Print or install the built-in Coding Agent `SKILL.md` | `--print`, `--install <path>` |
 
 ### Strict Gate (`validate --strict`)

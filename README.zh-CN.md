@@ -9,7 +9,7 @@
 [![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
 
-**v0.2.3 — 零运行时依赖的 Agent-Native 架构编译器、证据验证器与交互式浏览器**
+**v0.3.0 — 零运行时依赖的 Agent-Native 架构编译器、证据验证器与交互式浏览器**
 
 `fractal-arch` 是一款专为 **Coding Agent 与人类工程师协同** 设计的分形架构工具，基于 Node.js ≥ 20 与零构建原生浏览器 ESM，**核心包零运行时依赖**，适用于单仓库、Monorepo 以及多子仓 Workspace。
 
@@ -22,6 +22,7 @@ AI 能画出很漂亮的架构图，但没有一张能证明它还和代码对�
 | 分级 | 含义 |
 | :--- | :--- |
 | **FACT** | 由 `scan` 真实扫出的静态边（import、HTTP 路由、SQL 对象）支撑 |
+| **RELAY** | 结构边界委派线（`$self` 端口透传），自顶向下继承父层跨模块实证状态 |
 | **INFERENCE** | 人工/Agent 声明的语义意图，暂无静态实证 |
 | **DEBT** | 已知且被显式接受的技术债 |
 | **CONFLICT** | 架构红线冲突，或重构后失效的证据 |
@@ -156,8 +157,10 @@ fractal-arch serve .
 | `fractal-arch context [dir]` | 输出面向 Agent 的 Token 预算化证据包（缺少 `facts.json` 时自动只读扫描） | `--arch-dir`, `--focus <nodeId>`, `--budget <n>`, `--json` |
 | `fractal-arch patch [dir]` | 原子单节点浅合并 / 整替换 / 事务性 `--batch` 修补 `fractal.json` | `--arch-dir`, `--node`, `--replace`, `--remove-node`, `--concept`, `--scaffolded`, `--batch`, `--in`, `--json` |
 | `fractal-arch validate [dir]` | 端口守恒、实证率统计与反幻觉门禁 | `--arch-dir`, `--json`, `--strict` |
-| `fractal-arch serve [dir]` | 启动交互审阅与实时排错工作台（放行非法模型、SSE `parse-error`） | `--arch-dir`, `--host`, `--port`, `--preview`, `--allowed-hosts`, `--allow-plugins` |
-| `fractal-arch export [dir]` | 导出便携只读模型 JSON（剥离 `fileGraph` 与本机路径） | `--arch-dir`, `--out <file>` |
+| `fractal-arch report [dir]` | 生成 Markdown 架构报告（Mermaid 分层图、健康评分卡、业务流、概念防线） | `--arch-dir`, `--lang zh\|en`, `--out <file>` |
+| `fractal-arch impact [dir]` | Git diff 架构爆炸半径分析（节点级双向 BFS） | `--arch-dir`, `--base <ref>`, `--head <ref>`, `--committed-only`, `--hops <n>`, `--json`, `--markdown` |
+| `fractal-arch serve [dir]` | 启动交互审阅工作台（L0 透视全景、主干视图、Git diff 叠加层、实时排错） | `--arch-dir`, `--host`, `--port <n\|auto>`, `--diff <base>`, `--preview`, `--allowed-hosts`, `--allow-plugins` |
+| `fractal-arch export [dir]` | 导出便携只读 JSON 或零依赖单文件离线交互式 HTML | `--arch-dir`, `--html`, `--out <file>` |
 | `fractal-arch skill` | 输出或安装内置 Coding Agent `SKILL.md` | `--print`, `--install <path>` |
 
 ### 严格门禁语义（`validate --strict`）
