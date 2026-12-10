@@ -127,7 +127,12 @@ When code evolves later:
 1. Run `fractal-arch scan . --json` and `fractal-arch validate . --strict --json`.
 2. Inspect only the nodes flagged by `stale_evidence`, `broken_evidence`, `undeclared_coupling`, or `unmapped_territory`.
 3. Call `fractal-arch context . --focus <nodeId> --json` and patch only affected nodes.
-4. Launch the interactive workbench for human review:
+4. Launch the interactive workbench or export deliverables for human review:
    ```sh
-   fractal-arch serve .
+   fractal-arch serve . --port auto                  # Interactive workbench (L0 Compound Overview & Backbone view)
+   fractal-arch serve . --diff main --port auto      # Live Git diff blast-radius overlay
+   fractal-arch report . --out .arch/README.md       # Markdown handbook (Mermaid + scorecard + flows + concepts)
+   fractal-arch export . --html --out arch.html      # Zero-dependency single-file offline interactive HTML
+   fractal-arch impact . --base main --markdown      # PR/branch blast-radius report
    ```
+   > Authoring tips for readable maps: mark database/persistence L2 components with `"stage": "store"` (also auto-inferred when `dbTableCount > 0`), and include every core step in each container's primary `flows[0]` so the layout engine orders pipelines cleanly left-to-right.

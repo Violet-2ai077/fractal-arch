@@ -2,6 +2,8 @@
 
 This standalone example demonstrates how to build a high-precision AST extractor plugin for `fractal-arch` using `web-tree-sitter` and `tree-sitter-wasms` without adding any runtime dependencies to `fractal-arch` itself.
 
+> **Note (`fractal-arch >= 0.3.0`):** Go (`go.mod`) and Rust (`Cargo.toml`) now ship with built-in zero-dependency Tier-0 extractors out of the box. Use this plugin with `"mode": "override"` when you want full Tree-sitter WASM AST precision (external `override` plugins take precedence over built-ins for both `extractFile` and `resolveImport`) or want to add additional languages.
+
 ## Supported Languages
 
 - **Go** (`.go`): `import_spec` resolved via `go.mod`, exported functions, HTTP handlers & calls

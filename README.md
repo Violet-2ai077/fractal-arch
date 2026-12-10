@@ -39,9 +39,12 @@ flowchart LR
 ### What you get
 
 - **Deterministic Facts + Agent Semantics**: Separates objective directory terrain (`census`) and static code facts (`scan` → `.arch/facts.json`) from semantic intent (`.arch/fractal.json`), eliminating AI hallucination while avoiding brittle directory-guessing rules.
-- **Fractal Hierarchy (3 or 4 Levels)**: Supports default 3-level trees (`L0 system → L1 modules → L2 internal components/stations`) and optional 4-level domain grouping (`L1 domain`), driven purely by structural role predicates rather than numeric level hardcoding.
-- **IOAYN Tracing & Epistemic Grounding**: Peel inputs forward or trace outputs backward across nested modules (`tracePortPath`); every hop is graded, never guessed.
-- **Interactive Workbench & Embeddable Viewer**: Calm Layered Bus SVG canvas, DSM Interaction Matrix, Business Flows, Concept Defense projections, allowlisted source/SQL evidence preview, live debugging even on invalid models, and zero-global-ID multi-instance host embedding.
+- **Built-in Multi-Language Tier-0 Scanner**: Zero-dependency static extraction for **TypeScript / JavaScript / Vue**, **Python** (same-module-first), **Rust** (`Cargo.toml` crates), **Go** (`go.mod` modules), **SQL / Python ORM** (with per-file L3 slicing), and **native `node:http` / custom `scan.httpPrefixes`**.
+- **Fractal Hierarchy (3 or 4 Levels) + L0 Compound Overview**: Supports default 3-level trees (`L0 system → L1 modules → L2 internal components`) and 4-level domain grouping (`L1 domain`). Multi-domain 4-level repos open directly into **L0 Compound Domain Overview** (horizontal stacked Domain swimlanes exposing every module at L0) with a 3-state view switcher (`Compound Overview | Folded Domains | Matrix`).
+- **Backbone View, Flow-Aware Ordering & Epistemic `RELAY`**: Separates structural `$self` port delegations (`RELAY`) from real inter-module/internal links so `factRatio` stays honest; collapses secondary/foundation wiring into card dependency chips (`Backbone` vs `Full Wiring`), folds mutual pairs (`A ↔ B`), orders L2 pipelines by primary business Flow, and reveals all edges instantly on focus.
+- **IOAYN Tracing & Concept Inheritance**: Peel inputs forward or trace outputs backward across nested modules (`tracePortPath`), and project cross-cutting Concept Defenses cleanly down into L2 components (`Inherited` badge).
+- **Zero-Dep Deliverables & Git Blast Radius**: Generate Markdown + Mermaid handbooks (`report`), single-file offline interactive HTML (`export --html`), and Git diff architecture impact analysis (`impact --base <ref>` / `serve --diff <base>`).
+- **Interactive Workbench & Embeddable Viewer**: Resizable inspector drawer with click-to-source evidence preview, DSM Interaction Matrix, Business Flows, live debugging even on invalid models, and zero-global-ID multi-instance host embedding.
 
 Drill from L0 into any module and switch to the DSM matrix — every cell is a counted, evidence-backed edge:
 
@@ -120,8 +123,14 @@ fractal-arch patch . --batch batch.json         # Atomic multi-node/concept upda
 # 3. Anti-hallucination conservation gate (loop until ok: true, 0 errors, 0 strict warnings)
 fractal-arch validate . --strict --json
 
-# 4. Launch interactive workbench for human review
-fractal-arch serve .
+# 4. Launch interactive workbench for human review (auto port or live Git diff overlay)
+fractal-arch serve . --port auto
+fractal-arch serve . --diff main --port auto
+
+# 5. Generate engineering deliverables (Markdown report, offline HTML, PR blast radius)
+fractal-arch report . --out .arch/README.md
+fractal-arch export . --html --out architecture.html
+fractal-arch impact . --base main --markdown
 ```
 
 > **Language Compatibility (EN / ZH):** Author node names, summaries, `why`, `owns`, `invariants`, flows, and concepts in **English or Chinese** matching the user's prompt or target repository's primary language. All schemas, CLI diagnostics, and the Viewer UI handle both English and Chinese seamlessly.
@@ -165,15 +174,15 @@ Every command except `skill` supports `--arch-dir <dir>` (resolved relative to `
 
 ### Strict Gate (`validate --strict`)
 
-Standard `validate` exits `1` only on structural `errors`. With `--strict`, it also exits `1` on high-risk warnings: `architecture_violation`, `broken_evidence`, `stale_evidence`, `undeclared_coupling`, `unmapped_territory`, and `overbroad_covered_edge` (such as `"*->*"`).
+Standard `validate` exits `1` only on structural `errors`. With `--strict`, it also exits `1` on high-risk warnings: `architecture_violation`, `broken_evidence`, `stale_evidence`, `cross_module_evidence`, `undeclared_coupling`, `unmapped_territory`, and `overbroad_covered_edge` (such as `"*->*"`). Advisory heuristics such as `port_fan_in_bloat` warn when a container fans out >10 boundary ports on one side instead of exposing capability-oriented ports.
 
 ---
 
 ## Pluggable Extractors & Security Boundary
 
-Built-in Tier-0 extractors cover **TypeScript / JavaScript / Vue**, **Python** (with same-module-first resolution), and **SQL / Python ORM**.
+Built-in Tier-0 extractors cover **TypeScript / JavaScript / Vue** (including native `node:http` & `scan.httpPrefixes`), **Python** (with same-module-first resolution), **Rust** (`Cargo.toml` workspace/crate resolution), **Go** (`go.mod` module resolution), and **SQL / Python ORM** (with per-file L3 slicing).
 
-For additional languages or custom AST parsing (e.g., Go / Rust via Tree-sitter — see the isolated example in [examples/tree-sitter-plugin/](./examples/tree-sitter-plugin/README.md)), configure `arch.config.json#plugins` (`mode: 'override' | 'augment'` + cross-file `linkProject` hook).
+For higher-precision AST parsing or additional languages (see the isolated Tree-sitter example in [examples/tree-sitter-plugin/](./examples/tree-sitter-plugin/README.md)), configure `arch.config.json#plugins` (`mode: 'override' | 'augment'` + cross-file `linkProject` hook; external `mode: 'override'` plugins take precedence over built-ins in both extraction and import resolution).
 
 > **RCE Defense:** Because `arch.config.json` is committed in target repositories, **all non-built-in external plugins (local paths and npm packages) are blocked by default**. They only load when you explicitly pass `--allow-plugins` (`allowPlugins: true`), and `serve --preview` forcibly disables all external plugins.
 
