@@ -54,7 +54,7 @@ skillhub install fractal-arch --namespace user_5c0b7a03 --dir ~/.agents/skills
 ## 推荐给 AI 的安装提示词（比页面自动生成的更精确）
 
 ```
-请安装并验证 SkillHub 技能 @user_5c0b7a03/fractal-arch（fractal-arch 0.3.0）：
+请安装并验证 SkillHub 技能 @user_5c0b7a03/fractal-arch（fractal-arch 0.3.1）：
 1. 安装 CLI：npm install -g fractal-arch（已安装则跳过）
 2. 安装技能：skillhub install fractal-arch --namespace user_5c0b7a03 --dir <你的 skills 目录>
    （Claude Code 用 ~/.claude/skills；Codex / DSH 用 ~/.agents/skills）

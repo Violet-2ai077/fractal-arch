@@ -9,7 +9,7 @@
 [![Runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-success)](package.json)
 [![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](./.github/workflows/ci.yml)
 
-**v0.3.0 — 零运行时依赖的 Agent-Native 架构编译器、证据验证器与交互式浏览器**
+**v0.3.1 — 零运行时依赖的 Agent-Native 架构编译器、证据验证器与交互式浏览器**
 
 `fractal-arch` 是一款专为 **Coding Agent 与人类工程师协同** 设计的分形架构工具，基于 Node.js ≥ 20 与零构建原生浏览器 ESM，**核心包零运行时依赖**，适用于单仓库、Monorepo 以及多子仓 Workspace。
 
